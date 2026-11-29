@@ -14,7 +14,9 @@ const operationRoutes = require('./routes/operaciones');
 
 const app = express();
 app.disable('x-powered-by');
-app.use(helmet({ contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "'unsafe-inline'"], styleSrc: ["'self'", "'unsafe-inline'"] } } }));
+// upgradeInsecureRequests: null -> en desarrollo (http://localhost) el navegador no debe forzar https,
+// o Swagger (/docs) se queda en blanco.
+app.use(helmet({ contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "'unsafe-inline'"], styleSrc: ["'self'", "'unsafe-inline'"], upgradeInsecureRequests: null } } }));
 app.use(express.json({ limit: '32kb' }));
 
 const openapi = YAML.parse(fs.readFileSync(path.resolve(__dirname, '..', 'openapi.yaml'), 'utf8'));

@@ -1,0 +1,10 @@
+# Saltos de linea: Git los normaliza para que Windows y Mac no generen cambios falsos.
+* text=auto
+*.sql text
+*.js text eol=lf
+*.md text
+# Planes de ejecucion y binarios: no tocar
+*.sqlplan -text
+*.png binary
+*.jpeg binary
+*.pdf binary
