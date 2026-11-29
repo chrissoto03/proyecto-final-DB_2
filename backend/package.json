@@ -19,7 +19,6 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mssql": "^11.0.1",
-    "msnodesqlv8": "^4.2.1",
     "swagger-ui-express": "^5.0.1",
     "yaml": "^2.8.1"
   }

@@ -1,22 +1,23 @@
 # RentaTica API
 
-API REST para SQL Server. La autenticación delega al SP `renta.usp_Auth_ValidarCredenciales`; las rutas reciben JWT y ejecutan procedimientos almacenados. El negocio y el usuario se toman de los claims firmados, nunca del cuerpo enviado por el cliente.
+API REST para SQL Server. Se conecta con el login SQL `app_user` (mínimo privilegio, ver `database/08_security/`), nunca con `sa` ni con cuentas dbo. Funciona igual en Windows, Mac y Linux. La autenticación delega al SP `renta.usp_Auth_ValidarCredenciales`; las rutas reciben JWT y ejecutan procedimientos almacenados. El negocio y el usuario se toman de los claims firmados, nunca del cuerpo enviado por el cliente.
 
 ## Requisitos e instalación
 
 - Node.js 20 o superior.
-- SQL Server accesible desde la computadora que ejecuta el API.
-- El usuario de Windows que ejecuta Node debe tener permiso de ejecutar los SPs usados por la API en `RentaTicaDB`.
-- TCP/IP habilitado y SQL Server Browser accesible para resolver `CCC\MSSQLSERVER01`.
+- SQL Server accesible desde la computadora que ejecuta el API, con `RentaTicaDB` instalada.
+- Haber ejecutado `database/08_security/01_crear_logins_usuarios_permisos.sql` (crea el login `app_user`).
+- Autenticación mixta (SQL Server y Windows) y TCP/IP habilitados en SQL Server.
+- Si usas una instancia con nombre (`CCC\MSSQLSERVER01`), SQL Server Browser debe estar activo.
 
 Desde esta carpeta:
 
 1. Copia `.env.example` a `.env` si aún no existe.
 2. Configura un `JWT_SECRET` aleatorio de al menos 32 bytes; no lo compartas ni lo subas.
-3. Revisa `DB_SERVER=CCC\MSSQLSERVER01` y `DB_NAME=RentaTicaDB`.
-4. Ejecuta `npm.cmd install` una vez.
-5. Ejecuta `npm.cmd run check`.
-6. Ejecuta `npm.cmd start`.
+3. Configura la conexión en `.env`: `DB_SERVER` (`localhost`, `localhost,1436` con puerto, o `CCC\MSSQLSERVER01`), `DB_NAME=RentaTicaDB`, `DB_USER=app_user` y `DB_PASSWORD` con la clave de ese login (entre comillas dobles si contiene `#`).
+4. Ejecuta `npm install` una vez (en Windows PowerShell: `npm.cmd install`).
+5. Ejecuta `npm run check`.
+6. Ejecuta `npm start`.
 
 El API escucha en `http://localhost:3000`; la salud es `/health`, Swagger en `/docs` y OpenAPI en `/openapi.yaml`.
 

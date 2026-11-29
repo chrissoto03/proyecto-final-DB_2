@@ -17,6 +17,8 @@ negocio vive en funciones y procedimientos almacenados.
 - `05_tests/`: pruebas por avance, escenarios de integración y datos temporales de rendimiento R4 (`11_preparar_escenario_rendimiento.sql` / `12_limpiar_escenario_rendimiento.sql`).
 - `06_validation/01_verificar_inventario_objetos.sql`: compara el inventario
   fuente con los objetos instalados en SQL Server.
+- `08_security/`: control de acceso. `01_crear_logins_usuarios_permisos.sql` crea los logins/usuarios `app_admin`, `app_user` (el del API) y `app_readonly` con permisos mínimos; `02_verificar_permisos.sql` comprueba que cada uno tiene solo lo esperado.
+- `00_instalar_todo.sql` y `00_actualizar_objetos.sql`: scripts maestros **generados** con `python tools/generar_instalador.py` (volver a generarlos al cambiar cualquier SQL). El primero instala todo en una base nueva; el segundo reinstala solo funciones, SP y triggers en una base existente.
 - `07_optimization/`: captura de planes antes/después, índices R4 y reversión de índices candidatos. Orden de ejecución: `docs/optimizacion/README.md`.
 - Los archivos combinados que quedaron en la raíz de las carpetas numeradas son
   avisos obsoletos, sin definiciones SQL. No ejecutarlos.
@@ -67,6 +69,13 @@ definición está en su propio archivo. La verificación recorre nombre por nomb
 Los scripts de tablas son solo para una base nueva; no ejecutarlos sobre la
 base existente porque las tablas ya están creadas. Funciones, procedimientos
 y triggers usan `CREATE OR ALTER` y pueden volver a instalarse.
+
+## Instalación rápida y control de acceso
+
+1. Base nueva: ejecutar `00_instalar_todo.sql` completo. Debe terminar con `Inventario SQL coincide: 78 procedimientos, 6 funciones y 2 triggers`. Base existente: ejecutar `00_actualizar_objetos.sql` (no toca tablas ni datos).
+2. Ejecutar `08_security/01_crear_logins_usuarios_permisos.sql` (cambiar las claves de desarrollo si es necesario). Si el API usa SP nuevos, agregar su `GRANT EXECUTE` para `rol_renta_app` en ese script y volver a ejecutarlo.
+3. Ejecutar `08_security/02_verificar_permisos.sql`: todas las filas deben decir OK.
+4. Configurar `backend/.env` con `DB_USER=app_user`.
 
 ## Pruebas del API
 
