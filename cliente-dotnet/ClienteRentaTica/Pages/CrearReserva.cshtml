@@ -1,0 +1,37 @@
+@page "/reservas/nueva"
+@model ClienteRentaTica.Pages.CrearReservaModel
+@{ Layout = null; }
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Nueva reserva · RentaTica</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head>
+<body class="app-body"><partial name="_AppNavigation" /><main id="contenido-principal" class="shell detail-shell app-content" tabindex="-1">
+<header class="hero detail-hero"><div><p class="eyebrow">Reservas</p><h1>Crear reserva</h1><p class="subtitle">Selecciona cliente, horario y equipo disponible.</p></div></header>
+@if (!Model.IsAuthenticated) { <section class="card"><h2>Inicia sesión</h2><p>Vuelve al panel para iniciar sesión antes de crear una reserva.</p><a class="button primary" asp-page="/Index">Ir al panel</a></section> }
+else {
+    @if (Model.ErrorMessage is not null) { <div class="notice error" role="alert">@Model.ErrorMessage</div> }
+    @if (Model.StatusMessage is not null) { <div class="notice success" role="status">@Model.StatusMessage</div> }
+    <section class="card reservation-form-card"><span class="step">NUEVA RESERVA</span><h2>Datos del alquiler</h2><p>Walk-in inicia con la hora que registra SQL Server. En reservas anticipadas consulta la disponibilidad antes de elegir equipo.</p>
+    <form method="post" asp-page-handler="Crear" class="form-grid">
+        <label asp-for="Reserva.ClienteId">Cliente</label>
+        <select asp-for="Reserva.ClienteId"><option value="0">Selecciona un cliente</option>@foreach (var cliente in Model.Clientes) { <option value="@cliente.UsuarioId">@cliente.Nombre · @cliente.Email</option> }</select>
+        <span asp-validation-for="Reserva.ClienteId" class="validation"></span>
+        <label asp-for="Reserva.TipoReserva">Tipo</label>
+        <select asp-for="Reserva.TipoReserva"><option value="Walk-in">Walk-in · empieza ahora</option><option value="Anticipada">Anticipada · reserva futura</option></select>
+        <div id="inicio-anticipada" class="date-field" hidden><label asp-for="Reserva.FechaInicio">Inicio de la reserva anticipada</label><input asp-for="Reserva.FechaInicio" type="datetime-local" /><span asp-validation-for="Reserva.FechaInicio" class="validation"></span></div>
+        <p id="inicio-walkin" class="hint">En Walk-in, SQL Server asigna la hora de inicio al crear la reserva.</p>
+        <label asp-for="Reserva.FechaFin">Fin del alquiler</label><input asp-for="Reserva.FechaFin" type="datetime-local" /><span asp-validation-for="Reserva.FechaFin" class="validation"></span>
+        <button class="button ghost" type="submit" asp-page-handler="Disponibilidad" formnovalidate>Consultar disponibilidad</button>
+        <section id="resultado-disponibilidad" class="availability-result" tabindex="-1" aria-labelledby="titulo-disponibilidad" data-consultada="@(Model.DisponibilidadConsultada ? "true" : "false")">
+            <h3 id="titulo-disponibilidad">Selecciona el equipo</h3>
+            @if (Model.DisponibilidadConsultada) { <p role="status"><strong>@(Model.EquiposDisponibles.Count == 0 ? "No hay equipos disponibles. Cambia las fechas y consulta otra vez." : $"{Model.EquiposDisponibles.Count} equipo(s) disponible(s).")</strong></p> }
+            <p class="hint">La disponibilidad se vuelve a validar al crear la reserva.</p>
+            <label asp-for="Reserva.EquipoId">Equipo disponible</label>
+            <select asp-for="Reserva.EquipoId"><option value="0">Selecciona un equipo</option>@foreach (var equipo in Model.EquiposDisponibles) { <option value="@equipo.EquipoId">@equipo.Codigo · @equipo.Categoria @(equipo.MontoEstimado is decimal monto ? $"· Alquiler estimado: {monto:N2}" : "")</option> }</select>
+            <span asp-validation-for="Reserva.EquipoId" class="validation"></span>
+            <button id="crear-reserva" class="button primary" type="submit" disabled="@(Model.EquiposDisponibles.Count == 0)">Crear reserva</button>
+        </section>
+    </form></section>
+}
+</main>
+<script>
+(() => { const tipo=document.getElementById('Reserva_TipoReserva'), anticipada=document.getElementById('inicio-anticipada'), walkin=document.getElementById('inicio-walkin'), resultado=document.getElementById('resultado-disponibilidad'), equipo=document.getElementById('Reserva_EquipoId'), crear=document.getElementById('crear-reserva'); if(!tipo)return; const actualizar=()=>{const esWalkin=tipo.value==='Walk-in';anticipada.hidden=esWalkin;walkin.hidden=!esWalkin;}; const invalidar=()=>{if(!equipo)return;equipo.replaceChildren(new Option('Consulta la disponibilidad para estas fechas','0'));crear.disabled=true;}; [tipo,document.getElementById('Reserva_FechaInicio'),document.getElementById('Reserva_FechaFin')].forEach(input=>input?.addEventListener('change',invalidar)); equipo?.addEventListener('change',()=>crear.disabled=equipo.value==='0'); actualizar(); if(resultado?.dataset.consultada==='true'){resultado.focus({preventScroll:true});resultado.scrollIntoView({block:'center'});}})();
+</script><script src="~/js/date-time-picker.js" asp-append-version="true"></script></body></html>

@@ -1,0 +1,66 @@
+@{
+    var path = Context.Request.Path.Value ?? "";
+    var isPanel = path == "/" || path.Equals("/Index", StringComparison.OrdinalIgnoreCase);
+    var isCalendar = path.Equals("/Calendario", StringComparison.OrdinalIgnoreCase);
+    var isCreateReservation = path.Equals("/reservas/nueva", StringComparison.OrdinalIgnoreCase);
+    var isReservations = path.Equals("/reservas", StringComparison.OrdinalIgnoreCase);
+    var isInventory = path.Equals("/inventario", StringComparison.OrdinalIgnoreCase);
+    var signedIn = !string.IsNullOrWhiteSpace(Context.Session.GetString("rentatica-api-token"));
+}
+@if (signedIn)
+{
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+    <button class="app-menu-trigger" type="button" aria-label="Abrir navegación" aria-controls="app-sidebar" aria-expanded="false" data-sidebar-open>
+        <span aria-hidden="true">☰</span><span>Menú</span>
+    </button>
+    <aside id="app-sidebar" class="app-sidebar" aria-label="Navegación principal">
+        <div class="sidebar-brand">
+            <a asp-page="/Index" class="sidebar-brand-link" aria-label="RentaTica, ir al panel">
+                <span class="sidebar-mark" aria-hidden="true">RT</span><span class="sidebar-brand-text">RentaTica</span>
+            </a>
+            <button class="sidebar-toggle" type="button" aria-label="Contraer menú" aria-expanded="true" data-sidebar-toggle>
+                <span aria-hidden="true">‹</span>
+            </button>
+        </div>
+        <nav class="sidebar-nav">
+            <p class="sidebar-label">OPERACIÓN</p>
+            <a asp-page="/Index" class="sidebar-link @(isPanel ? "is-current" : "")" aria-current="@(isPanel ? "page" : null)">
+                <span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-text">Panel</span>
+            </a>
+            <a asp-page="/Calendario" class="sidebar-link @(isCalendar ? "is-current" : "")" aria-current="@(isCalendar ? "page" : null)">
+                <span class="nav-icon" aria-hidden="true">□</span><span class="nav-text">Calendario</span>
+            </a>
+            <p class="sidebar-label">RESERVAS</p>
+            <a asp-page="/CrearReserva" class="sidebar-link @(isCreateReservation ? "is-current" : "")" aria-current="@(isCreateReservation ? "page" : null)">
+                <span class="nav-icon" aria-hidden="true">＋</span><span class="nav-text">Crear reserva</span>
+            </a>
+            <a asp-page="/Reservas" class="sidebar-link @(isReservations ? "is-current" : "")" aria-current="@(isReservations ? "page" : null)">
+                <span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Reservas del negocio</span>
+            </a>
+            <p class="sidebar-label">INVENTARIO</p>
+            <div class="sidebar-inventory @(isInventory ? "is-open" : "")">
+                <div class="sidebar-inventory-heading">
+                    <a asp-page="/Inventario" class="sidebar-link @(isInventory ? "is-current" : "")" aria-current="@(isInventory ? "page" : null)"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-text">Inventario</span></a>
+                    <button class="sidebar-submenu-toggle" type="button" data-inventory-toggle aria-controls="submenu-inventario" aria-expanded="@(isInventory ? "true" : "false")" aria-label="@(isInventory ? "Contraer filtros de inventario" : "Expandir filtros de inventario")"><span class="submenu-chevron" aria-hidden="true">⌄</span></button>
+                </div>
+                <div id="submenu-inventario" class="sidebar-submenu">
+                    <a asp-page="/Inventario" asp-route-estado="Todo" aria-current="@(Context.Request.Query["estado"] == "Todo" ? "page" : null)">Todo el inventario</a>
+                    <a asp-page="/Inventario" asp-route-estado="Disponible" aria-current="@(Context.Request.Query["estado"] == "Disponible" ? "page" : null)">Disponibles</a>
+                    <a asp-page="/Inventario" asp-route-estado="Reservado" aria-current="@(Context.Request.Query["estado"] == "Reservado" ? "page" : null)">Reservados</a>
+                    <a asp-page="/Inventario" asp-route-estado="Alquilado" aria-current="@(Context.Request.Query["estado"] == "Alquilado" ? "page" : null)">Alquilados</a>
+                    <a asp-page="/Inventario" asp-route-estado="Mantenimiento" aria-current="@(Context.Request.Query["estado"] == "Mantenimiento" ? "page" : null)">En mantenimiento</a>
+                    <a asp-page="/Inventario" asp-route-estado="Averiado" aria-current="@(Context.Request.Query["estado"] == "Averiado" ? "page" : null)">Averiados</a>
+                    <a asp-page="/Inventario" asp-route-estado="Fuera de servicio" aria-current="@(Context.Request.Query["estado"] == "Fuera de servicio" ? "page" : null)">Fuera de servicio</a>
+                </div>
+            </div>
+        </nav>
+        <div class="sidebar-footer">
+            <p class="sidebar-session"><span class="sidebar-session-dot" aria-hidden="true"></span><span class="nav-text">Sesión activa</span></p>
+            <form method="post" asp-page="/Index" asp-page-handler="Logout">
+                <button class="sidebar-signout" type="submit"><span aria-hidden="true">↪</span><span class="nav-text">Cerrar sesión</span></button>
+            </form>
+        </div>
+    </aside>
+    <div class="sidebar-scrim" data-sidebar-close aria-hidden="true"></div>
+    <script src="~/js/app-navigation.js" asp-append-version="true" defer></script>
+}

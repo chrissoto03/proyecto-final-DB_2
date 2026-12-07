@@ -129,6 +129,18 @@ En **Inventario y reportes**, elige un estado y pulsa **Consultar equipos**: se 
 
 Una reserva Completada indica que terminó el alquiler; no implica que el equipo esté disponible. Un equipo devuelto Averiado permanece averiado y queda excluido de la disponibilidad.
 
+## Agenda mensual de reservas
+
+En **Reservas del negocio**, usa **Anterior**, **Siguiente** o **Hoy** para cambiar el mes. Cada reserva ocupa los días en que el alquiler está activo; al pulsar un bloque se abre su ficha. El filtro por estado se aplica al calendario y a la lista. Si un día tiene más de tres reservas, la agenda las resume con “más” para mantener legible la cuadrícula. En pantallas pequeñas, desplázala horizontalmente.
+
+## Navegación lateral
+
+Después de iniciar sesión, el panel lateral conecta con secciones ya disponibles: **Panel**, **Calendario**, **Crear reserva**, **Reservas del negocio** e Inventario por cada estado real. En escritorio se puede contraer y conservar solo iconos; en móvil se abre sobre el contenido con el botón **Menú** y se cierra con Escape o al seguir un enlace. El panel incluye un enlace para saltar al contenido principal y el cierre de sesión.
+
+## Páginas operativas
+
+El cliente separa sus funciones en **Panel**, **Calendario**, **Crear reserva**, **Reservas del negocio** e **Inventario**. El Panel solo ofrece accesos; las demás páginas concentran cada flujo y siguen usando las mismas rutas del API. Inventario muestra pestañas por estado. La pestaña **Todo el inventario** reúne seis consultas reales de `GET /api/equipos?estado=...`, porque el API no tiene un endpoint que devuelva todas las unidades en una sola respuesta. Cada fila conserva el enlace a la ficha del equipo y sus operaciones de mantenimiento.
+
 Verificado con `backend/tests/horas-inventario.cjs`: fechas iguales en entrada/API/SQL, importe de dos horas, solapamiento y períodos contiguos, modificación sin cambio de precio, Walk-in, rechazo de fin pasado y exclusión de averiados. Se ejecutó con TZ=America/Costa_Rica y TZ=UTC. También se probaron las tablas Razor por HTTP con un negocio temporal independiente; no se modificaron las reservas ni equipos del usuario. No se hizo una inspección visual adicional en navegador.
 
 Para probar: reinicia el API, abre la solución y pulsa F5. Consulta Averiado y el reporte por categoría. Crea una anticipada futura y comprueba que la ficha conserve las horas ingresadas. No requiere instalar scripts SQL.

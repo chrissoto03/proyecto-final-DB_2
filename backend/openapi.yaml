@@ -2,31 +2,110 @@ openapi: 3.0.3
 info:
   title: RentaTica API
   version: 1.1.0
-  description: API REST que autentica con SQL Server y delega la lógica a procedimientos almacenados. Fechas de reserva y disponibilidad son horas locales del negocio sin conversión de zona; formato YYYY-MM-DDTHH:mm:ss.SSS. Se admite Z por compatibilidad como representación del mismo valor SQL, no offsets.
+  description: |
+    Las áreas siguientes agrupan las operaciones HTTP implementadas.
+    Inicia sesión y usa el JWT en **Authorize** para las consultas y procesos del negocio.
+    Las rutas protegidas admiten Administrador y Operador, salvo la creación de reservas, exclusiva de Operador.
+
+    | Tabla | Operaciones disponibles por API |
+    | --- | --- |
+    | Usuario | Consultar clientes e iniciar sesión. |
+    | MetodoPago | Consultar el catálogo. |
+    | Equipo | Consultar por estado, disponibilidad y ficha. La entrega, devolución y mantenimiento actualizan su estado. |
+    | Reserva | Crear, listar, consultar, modificar anticipadas y entregar. |
+    | DetalleReserva | Gestionar los equipos mediante la reserva y registrar su devolución por detalle. |
+    | Pago | Registrar abonos y consultarlos en la ficha de la reserva. |
+    | Deposito | Consultar en la ficha y liquidar durante la devolución cuando corresponde. |
+    | Mantenimiento | Abrir, consultar el historial por equipo y finalizar. |
+    | Rol, Negocio, CategoriaEquipo y AuditoriaEquipo | Sin operaciones HTTP independientes. |
+
+    Las fechas de reserva y disponibilidad son horas locales del negocio. El sufijo Z se admite por compatibilidad y conserva el mismo valor de reloj.
 servers:
   - url: http://localhost:3000
+tags:
+  - name: Sistema
+    description: Estado de la API y acceso a su documentación.
+  - name: Autenticación
+    description: Inicio de sesión y emisión de JWT.
+  - name: Clientes
+    description: Consulta de usuarios con rol Cliente.
+  - name: Inventario
+    description: Consulta y mantenimiento de equipos.
+  - name: Reservas
+    description: Consulta, creación, entrega y modificación de reservas.
+  - name: Pagos
+    description: Métodos de pago y registro de pagos de alquiler.
+  - name: Devoluciones
+    description: Devolución de equipos y liquidación de depósitos.
+  - name: Reportes
+    description: Consultas y reportes del negocio.
 paths:
+  /docs:
+    get:
+      tags: [Sistema]
+      summary: Abre la documentación interactiva
+      responses:
+        '301': { description: Redirección a /docs/ }
+  /docs/:
+    get:
+      tags: [Sistema]
+      summary: Muestra Swagger UI
+      responses:
+        '200':
+          description: Página de documentación interactiva
+          content:
+            text/html:
+              schema: { type: string }
+  /openapi.yaml:
+    get:
+      tags: [Sistema]
+      summary: Descarga la especificación OpenAPI
+      responses:
+        '200':
+          description: Documento YAML que utiliza Swagger UI
+          content:
+            text/yaml:
+              schema: { type: string }
   /health:
     get:
+      tags: [Sistema]
       summary: Estado de la API y conexión SQL Server
       responses:
-        '200': { description: API y base de datos disponibles }
-        '503': { description: API iniciada sin conexión a base de datos }
+        '200':
+          description: "API y base de datos disponibles"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Salud' }
+        '503':
+          description: "API iniciada sin conexión a base de datos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Salud' }
   /api/equipos/disponibilidad:
     get:
+      tags: [Inventario]
       summary: Equipos disponibles por rango y alquiler estimado
       description: Fechas locales del negocio, sin sufijo de zona horaria. La creación vuelve a validar disponibilidad dentro de su transacción.
       security: [{ bearerAuth: [] }]
       parameters:
-        - { in: query, name: fecha_inicio, required: true, schema: { type: string, example: '2026-12-01T08:00:00' } }
-        - { in: query, name: fecha_fin, required: true, schema: { type: string, example: '2026-12-01T12:00:00' } }
+        - { in: query, name: fecha_inicio, required: true, schema: { $ref: '#/components/schemas/FechaNegocio' } }
+        - { in: query, name: fecha_fin, required: true, schema: { $ref: '#/components/schemas/FechaNegocio' } }
       responses:
-        '200': { description: Lista datos con equipos disponibles y monto_estimado del alquiler; monto_deposito es la tarifa de garantía de la categoría, no un cobro registrado }
-        '400': { description: Rango inválido }
-        '401': { description: Sesión inválida }
-        '403': { description: Rol o negocio no autorizado }
+        '200':
+          description: "Lista datos con equipos disponibles y monto_estimado del alquiler; monto_deposito es la tarifa de garantía de la categoría, no un cobro registrado"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Disponibilidad' } } } }
+        '400':
+          description: "Rango inválido"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
   /api/auth/login:
     post:
+      tags: [Autenticación]
       summary: Inicia sesión y devuelve un JWT
       requestBody:
         required: true
@@ -36,48 +115,106 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: { type: string, format: email }
-                password: { type: string, format: password }
+                email: { type: string, maxLength: 100, format: email }
+                password: { type: string, minLength: 1, maxLength: 100, format: password }
       responses:
-        '200': { description: Credenciales válidas; devuelve token y usuario }
-        '401': { description: Credenciales inválidas }
-        '403': { description: Negocio suspendido }
+        '200':
+          description: "Credenciales válidas; devuelve token y usuario"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+        '401':
+          description: "Credenciales inválidas"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: "Negocio suspendido"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Límite de 10 intentos de inicio de sesión en 15 minutos
+          content:
+            text/html:
+              schema: { type: string }
   /api/equipos:
     get:
-      summary: Lista equipos del negocio autenticado
+      tags: [Inventario]
+      summary: Lista equipos del negocio por estado
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
           name: estado
           schema:
             type: string
+            default: Disponible
             enum: [Disponible, Reservado, Alquilado, Mantenimiento, Averiado, Fuera de servicio]
       responses:
-        '200': { description: Equipos consultados por procedimiento almacenado }
-        '401': { description: JWT ausente o inválido }
-        '403': { description: Rol sin permiso }
+        '200':
+          description: "Equipos consultados por procedimiento almacenado"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Equipo' } } } }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/reportes/inventario:
     get:
+      tags: [Reportes]
       summary: Resumen de inventario por categoría
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Reporte obtenido por procedimiento almacenado }
+        '200':
+          description: "Reporte obtenido por procedimiento almacenado"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/InventarioCategoria' } } } }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
   /api/clientes:
     get:
+      tags: [Clientes]
       summary: Lista clientes disponibles para crear una reserva
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Lista de clientes }
-        '401': { description: JWT ausente o inválido }
-        '403': { description: Rol sin permiso }
+        '200':
+          description: "Lista de clientes"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Cliente' } } } }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '503':
+          description: "El catálogo no contiene el rol Cliente"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/metodos-pago:
     get:
-      summary: Lista métodos de pago activos en el catálogo
+      tags: [Pagos]
+      summary: Lista métodos de pago del catálogo
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Métodos de pago }
+        '200':
+          description: "Métodos de pago"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/MetodoPago' } } } }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
   /api/reservas/proximas:
     get:
+      tags: [Reservas]
       summary: Lista reservas próximas del negocio autenticado
       security: [{ bearerAuth: [] }]
       parameters:
@@ -85,9 +222,21 @@ paths:
           name: dias
           schema: { type: integer, minimum: 0, maximum: 365, default: 30 }
       responses:
-        '200': { description: Reservas próximas }
+        '200':
+          description: "Reservas próximas"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/ReservaProxima' } } } }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
   /api/reservas:
     get:
+      tags: [Reservas]
       summary: Lista reservas del negocio con filtro opcional por estado
       security: [{ bearerAuth: [] }]
       parameters:
@@ -95,11 +244,22 @@ paths:
           name: estado
           schema: { type: string, enum: [Pendiente, Confirmada, En curso, Completada, Cancelada] }
       responses:
-        '200': { description: Reservas del negocio autenticado }
-        '400': { description: Estado inválido }
-        '401': { description: JWT ausente o inválido }
+        '200':
+          description: "Reservas del negocio autenticado"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/ReservaLista' } } } }
+        '400':
+          description: "Estado inválido"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
     post:
-      summary: Crea una reserva transaccional con equipos disponibles
+      tags: [Reservas]
+      summary: Crea una reserva con uno o más equipos
+      description: Requiere rol Operador. Walk-in exige una fecha de inicio válida y el servidor asigna la hora efectiva.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -110,18 +270,40 @@ paths:
               required: [cliente_id, equipo_ids, tipo_reserva, fecha_inicio, fecha_fin]
               properties:
                 cliente_id: { type: integer, example: 19 }
-                equipo_ids: { type: array, minItems: 1, maxItems: 20, items: { type: integer }, example: [21] }
+                equipo_ids: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: integer, minimum: 1 }, example: [21] }
                 tipo_reserva: { type: string, enum: [Anticipada, Walk-in] }
-                fecha_inicio: { type: string, format: date-time }
-                fecha_fin: { type: string, format: date-time }
+                fecha_inicio: { $ref: '#/components/schemas/FechaNegocio' }
+                fecha_fin: { $ref: '#/components/schemas/FechaNegocio' }
       responses:
-        '201': { description: Reserva y detalles creados; devuelve total, saldo e identificadores }
-        '400': { description: Datos inválidos }
-        '401': { description: JWT ausente o inválido }
-        '403': { description: Reserva no permitida o equipo no disponible }
-        '409': { description: Conflicto por dato duplicado }
+        '201':
+          description: "Reserva y detalles creados; devuelve total, saldo e identificadores"
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: '#/components/schemas/FichaReserva' }, { type: object, properties: { reserva_id: { type: integer } } }] }
+        '400':
+          description: "Datos inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403':
+          description: "Reserva no permitida o equipo no disponible"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: "Conflicto por dato duplicado"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Recurso no encontrado"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/reservas/{reserva_id}:
     get:
+      tags: [Reservas]
       summary: Obtiene encabezado, detalles, pagos y depósito de una reserva del negocio
       security: [{ bearerAuth: [] }]
       parameters:
@@ -130,10 +312,26 @@ paths:
           required: true
           schema: { type: integer }
       responses:
-        '200': { description: Detalle de reserva }
-        '404': { description: Reserva no encontrada en el negocio }
+        '200':
+          description: "Detalle de reserva"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FichaReserva' }
+        '404':
+          description: "Reserva no encontrada en el negocio"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
   /api/reservas/{reserva_id}/pagos:
     post:
+      tags: [Pagos]
       summary: Registra un pago y devuelve la reserva actualizada
       security: [{ bearerAuth: [] }]
       parameters:
@@ -150,14 +348,32 @@ paths:
               required: [metodo_pago_id, monto]
               properties:
                 metodo_pago_id: { type: integer }
-                monto: { type: number, format: decimal, minimum: 0.01 }
+                monto: { type: number, minimum: 0.01, maximum: 99999999.99, multipleOf: 0.01 }
       responses:
-        '201': { description: Pago registrado y reserva actualizada }
-        '400': { description: Monto o método inválido }
-        '404': { description: Reserva no encontrada }
-        '403': { description: El pago excede el saldo o la reserva no es cobrable }
+        '201':
+          description: "Pago registrado y reserva actualizada"
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: '#/components/schemas/FichaReserva' }, { type: object, properties: { pago_id: { type: integer } } }] }
+        '400':
+          description: "Monto o método inválido"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Reserva no encontrada"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: "El pago excede el saldo o la reserva no es cobrable"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/devoluciones/{detalle_id}:
     post:
+      tags: [Devoluciones]
       summary: Registra devolución de un equipo y actualiza la reserva
       security: [{ bearerAuth: [] }]
       parameters:
@@ -174,38 +390,89 @@ paths:
               required: [estado_devolucion]
               properties:
                 estado_devolucion: { type: string, enum: [Bueno, Averiado, Perdido] }
-                monto_devuelto: { type: number, format: decimal, minimum: 0 }
-                monto_retencion: { type: number, format: decimal, minimum: 0 }
+                monto_devuelto: { type: number, minimum: 0, maximum: 99999999.99, multipleOf: 0.01 }
+                monto_retencion: { type: number, minimum: 0, maximum: 99999999.99, multipleOf: 0.01 }
       responses:
-        '200': { description: Devolución registrada }
-        '400': { description: Estado o montos inválidos }
-        '404': { description: Detalle no encontrado en el negocio }
-        '403': { description: Equipo ya devuelto o depósito no liquidable }
+        '200':
+          description: "Devolución registrada"
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string }, detalle_id: { type: integer }, estado_devolucion: { type: string } } }
+        '400':
+          description: "Estado o montos inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Detalle no encontrado en el negocio"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: "Equipo ya devuelto o depósito no liquidable"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/reservas/{reserva_id}/entrega:
     post:
+      tags: [Reservas]
       summary: Entrega todos los equipos de una reserva anticipada
       description: Requiere Confirmada, saldo del alquiler cero y horario SQL entre inicio inclusivo y fin exclusivo. Valida condiciones y otras entregas pendientes. El depósito es independiente.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: reserva_id, required: true, schema: { type: integer, minimum: 1 } }
       responses:
-        '200': { description: Entrega registrada con ficha actualizada }
-        '400': { description: Identificador inválido }
-        '401': { description: Sesión inválida }
-        '403': { description: Rol o condiciones de entrega no válidos }
-        '404': { description: Reserva no encontrada en el negocio }
+        '200':
+          description: "Entrega registrada con ficha actualizada"
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: '#/components/schemas/FichaReserva' }, { type: object, properties: { mensaje: { type: string } } }] }
+        '400':
+          description: "Identificador inválido"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403':
+          description: "Rol o condiciones de entrega no válidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Reserva no encontrada en el negocio"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/reservas/{id}/modificacion/equipos:
     get:
+      tags: [Reservas]
       summary: Catálogo de equipos del negocio para modificar una reserva
       description: La disponibilidad del nuevo período se verifica al revisar y confirmar. Incluye equipos actualmente reservados para poder conservarlos.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
       responses:
-        '200': { description: Catálogo datos }
-        '404': { description: Reserva no encontrada en el negocio }
+        '200':
+          description: "Catálogo datos"
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/EquipoModificacion' } } } }
+        '404':
+          description: "Reserva no encontrada en el negocio"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
   /api/reservas/{id}/modificacion/revisar:
     post:
+      tags: [Reservas]
       summary: Revisa fechas, equipos y precio sin guardar
       security: [{ bearerAuth: [] }]
       parameters:
@@ -222,12 +489,30 @@ paths:
                 fecha_fin: { type: string, example: '2027-01-10T12:00:00.000' }
                 equipo_ids: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: integer, minimum: 1 } }
       responses:
-        '200': { description: Resumen con total_anterior, total_nuevo, abonos, saldo, cambios; equipos; propuesta y confirmacion firmada válida por 15 minutos }
-        '400': { description: Propuesta inválida }
-        '403': { description: Horario, estado, equipos o total no permiten modificación }
-        '404': { description: Reserva o equipo ajeno al negocio }
+        '200':
+          description: "Resumen con total_anterior, total_nuevo, abonos, saldo, cambios; equipos; propuesta y confirmacion firmada válida por 15 minutos"
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: '#/components/schemas/Modificacion' }, { type: object, properties: { confirmacion: { type: string } } }] }
+        '400':
+          description: "Propuesta inválida"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: "Horario, estado, equipos o total no permiten modificación"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Reserva o equipo ajeno al negocio"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/reservas/{id}/modificacion/confirmar:
     post:
+      tags: [Reservas]
       summary: Confirma exactamente la propuesta revisada
       description: Revalida dentro de una transacción. No usa importes ni equipos del cuerpo fuera del token firmado. Si cambian la reserva, el precio o los pagos devuelve 409 con una nueva revisión cuando es válida. Una confirmación vencida exige volver a revisar.
       security: [{ bearerAuth: [] }]
@@ -243,22 +528,60 @@ paths:
               properties:
                 confirmacion: { type: string }
       responses:
-        '200': { description: Modificación guardada o propuesta sin cambios conservada }
-        '409': { description: Requiere revisar y confirmar otra vez }
-        '403': { description: Ya no se cumplen las reglas de modificación }
-        '404': { description: Reserva no encontrada en el negocio }
+        '200':
+          description: "Modificación guardada o propuesta sin cambios conservada"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modificacion' }
+        '409':
+          description: "Requiere revisar y confirmar otra vez"
+          content:
+            application/json:
+              schema: { anyOf: [{ $ref: '#/components/schemas/Error' }, { allOf: [{ $ref: '#/components/schemas/Modificacion' }, { type: object, properties: { error: { type: string }, confirmacion: { type: string } } }] }] }
+        '403':
+          description: "Ya no se cumplen las reglas de modificación"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Reserva no encontrada en el negocio"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/equipos/{id}/ficha:
     get:
+      tags: [Inventario]
       summary: Ficha del equipo con historial de mantenimiento y reservas asociadas
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
       responses:
-        '200': { description: Objeto con equipo, mantenimientos y reservas del negocio autenticado }
-        '403': { description: Requiere Operador o Administrador }
-        '404': { description: Equipo ajeno o inexistente }
+        '200':
+          description: "Objeto con equipo, mantenimientos y reservas del negocio autenticado"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FichaEquipo' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404':
+          description: "Equipo ajeno o inexistente"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/equipos/{id}/mantenimientos:
     post:
+      tags: [Inventario]
       summary: Inicia mantenimiento de un equipo Disponible o Averiado
       description: Usa el empleado y negocio autenticados y la fecha SQL. Rechaza mantenimiento abierto o alquiler pendiente de devolución.
       security: [{ bearerAuth: [] }]
@@ -276,12 +599,30 @@ paths:
                 descripcion: { type: string, minLength: 1, maxLength: 300 }
                 costo: { type: number, minimum: 0, maximum: 99999999.99, multipleOf: 0.01 }
       responses:
-        '201': { description: Mantenimiento registrado y equipo en Mantenimiento }
-        '400': { description: Campos inválidos }
-        '403': { description: Rol o condiciones no válidos }
-        '404': { description: Equipo ajeno o inexistente }
+        '201':
+          description: "Mantenimiento registrado y equipo en Mantenimiento"
+          content:
+            application/json:
+              schema: { type: object, properties: { mantenimiento_id: { type: integer } } }
+        '400':
+          description: "Campos inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: "Rol o condiciones no válidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Equipo ajeno o inexistente"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/mantenimientos/{id}/finalizar:
     post:
+      tags: [Inventario]
       summary: Cierra mantenimiento y registra el resultado explícito
       description: Disponible se convierte en Reservado si conserva reservas activas. No modifica pagos ni garantía. Requiere empleado activo del negocio.
       security: [{ bearerAuth: [] }]
@@ -298,10 +639,275 @@ paths:
                 costo: { type: number, minimum: 0, maximum: 99999999.99, multipleOf: 0.01 }
                 estado_equipo: { type: string, enum: [Disponible, Averiado, Fuera de servicio] }
       responses:
-        '200': { description: Cierre y cambio de estado guardados en una transacción }
-        '400': { description: Campos inválidos }
-        '403': { description: Mantenimiento cerrado, ajeno o condiciones no válidas }
+        '200':
+          description: "Cierre y cambio de estado guardados en una transacción"
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400':
+          description: "Campos inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: "Mantenimiento cerrado o condiciones no válidas"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Recurso no encontrado"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
 components:
+  responses:
+    SesionInvalida:
+      description: Se requiere un token Bearer válido.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    SinPermiso:
+      description: El rol o negocio de la sesión no permite la operación.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    FechaNegocio:
+      type: string
+      description: Hora local SQL con segundos opcionales y hasta tres decimales.
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z?$'
+      example: '2027-01-10T08:00:00'
+    Salud:
+      type: object
+      properties:
+        estado: { type: string }
+        sql_server: { type: string }
+    Sesion:
+      type: object
+      properties:
+        token: { type: string }
+        token_type: { type: string }
+        expires_in: { type: integer }
+        usuario: { $ref: '#/components/schemas/UsuarioSesion' }
+    UsuarioSesion:
+      type: object
+      properties:
+        usuario_id: { type: integer }
+        nombre_completo: { type: string }
+        email: { type: string }
+        rol: { type: string }
+        negocio_id: { type: integer, nullable: true }
+    Cliente:
+      type: object
+      properties:
+        usuario_id: { type: integer }
+        nombre_completo: { type: string }
+        email: { type: string }
+        telefono: { type: string, nullable: true }
+        rol: { type: string }
+        negocio_id: { type: integer, nullable: true }
+        fecha_creacion: { type: string }
+    MetodoPago:
+      type: object
+      properties:
+        metodo_pago_id: { type: integer }
+        nombre: { type: string }
+    Equipo:
+      type: object
+      properties:
+        equipo_id: { type: integer }
+        codigo_interno: { type: string }
+        descripcion: { type: string, nullable: true }
+        categoria_id: { type: integer }
+        categoria: { type: string }
+        estado: { type: string }
+    Disponibilidad:
+      type: object
+      properties:
+        equipo_id: { type: integer }
+        codigo_interno: { type: string }
+        descripcion: { type: string, nullable: true }
+        categoria_id: { type: integer }
+        categoria: { type: string }
+        tarifa_hora: { type: number }
+        tarifa_dia: { type: number }
+        monto_deposito: { type: number }
+        monto_estimado: { type: number }
+    InventarioCategoria:
+      type: object
+      properties:
+        categoria_id: { type: integer }
+        nombre: { type: string }
+        total: { type: integer }
+        disponibles: { type: integer }
+        alquilados: { type: integer }
+        reservados: { type: integer }
+        fuera_operacion: { type: integer }
+    ReservaProxima:
+      type: object
+      properties:
+        reserva_id: { type: integer }
+        tipo_reserva: { type: string }
+        estado: { type: string }
+        fecha_inicio: { type: string }
+        fecha_fin: { type: string }
+        cliente: { type: string }
+        equipos: { type: integer }
+    ReservaLista:
+      type: object
+      properties:
+        reserva_id: { type: integer }
+        tipo_reserva: { type: string }
+        estado: { type: string }
+        fecha_inicio: { type: string }
+        fecha_fin: { type: string }
+        cliente: { type: string }
+        fecha_reserva: { type: string }
+        monto_final: { type: number }
+        cliente_id: { type: integer }
+        operador_id: { type: integer, nullable: true }
+        operador: { type: string, nullable: true }
+        total_equipos: { type: integer }
+    EncabezadoReserva:
+      type: object
+      properties:
+        reserva_id: { type: integer }
+        tipo_reserva: { type: string }
+        estado: { type: string }
+        fecha_inicio: { type: string }
+        fecha_fin: { type: string }
+        cliente: { type: string }
+        fecha_reserva: { type: string }
+        monto_final: { type: number }
+        cliente_id: { type: integer }
+        operador_id: { type: integer, nullable: true }
+        operador: { type: string, nullable: true }
+        negocio_id: { type: integer }
+        hora_servidor: { type: string }
+        total_pagado: { type: number }
+        saldo: { type: number }
+    Detalle:
+      type: object
+      properties:
+        detalle_id: { type: integer }
+        equipo_id: { type: integer }
+        codigo_interno: { type: string }
+        categoria: { type: string }
+        estado_equipo: { type: string }
+        tarifa_aplicada: { type: number }
+        fecha_hora_entrega: { type: string, nullable: true }
+        fecha_hora_devolucion: { type: string, nullable: true }
+        estado_equipo_devolucion: { type: string, nullable: true }
+    Pago:
+      type: object
+      properties:
+        pago_id: { type: integer }
+        monto: { type: number }
+        metodo_pago: { type: string }
+        fecha_pago: { type: string }
+        estado: { type: string }
+    Deposito:
+      type: object
+      properties:
+        deposito_id: { type: integer }
+        monto_cobrado: { type: number }
+        monto_devuelto: { type: number, nullable: true }
+        monto_retencion: { type: number, nullable: true }
+        fecha_devolucion: { type: string, nullable: true }
+    FichaReserva:
+      type: object
+      properties:
+        reserva: { $ref: '#/components/schemas/EncabezadoReserva' }
+        detalles: { type: array, items: { $ref: '#/components/schemas/Detalle' } }
+        pagos: { type: array, items: { $ref: '#/components/schemas/Pago' } }
+        depositos: { type: array, items: { $ref: '#/components/schemas/Deposito' } }
+    EquipoModificacion:
+      type: object
+      properties:
+        equipo_id: { type: integer }
+        codigo_interno: { type: string }
+        descripcion: { type: string, nullable: true }
+        categoria_id: { type: integer }
+        categoria: { type: string }
+        estado: { type: string }
+        notas: { type: string, nullable: true }
+        fecha_adquisicion: { type: string, nullable: true }
+        tarifa_hora: { type: number }
+        tarifa_dia: { type: number }
+        motivo_no_reservable: { type: string, nullable: true }
+    EquipoFicha:
+      type: object
+      properties:
+        equipo_id: { type: integer }
+        codigo_interno: { type: string }
+        descripcion: { type: string, nullable: true }
+        categoria_id: { type: integer }
+        categoria: { type: string }
+        estado: { type: string }
+        notas: { type: string, nullable: true }
+        fecha_adquisicion: { type: string, nullable: true }
+        tarifa_hora: { type: number }
+        tarifa_dia: { type: number }
+        monto_deposito: { type: number }
+    ReservaAsociada:
+      type: object
+      properties:
+        reserva_id: { type: integer }
+        estado: { type: string }
+        fecha_inicio: { type: string }
+        fecha_fin: { type: string }
+        cliente: { type: string }
+    Mantenimiento:
+      type: object
+      properties:
+        mantenimiento_id: { type: integer }
+        tipo: { type: string }
+        descripcion: { type: string }
+        costo: { type: number }
+        fecha_inicio: { type: string }
+        fecha_fin: { type: string, nullable: true }
+        operador: { type: string, nullable: true }
+    FichaEquipo:
+      type: object
+      properties:
+        equipo: { $ref: '#/components/schemas/EquipoFicha' }
+        reservas: { type: array, items: { $ref: '#/components/schemas/ReservaAsociada' } }
+        mantenimientos: { type: array, items: { $ref: '#/components/schemas/Mantenimiento' } }
+    ResumenModificacion:
+      type: object
+      properties:
+        total_anterior: { type: number }
+        total_nuevo: { type: number }
+        abonos: { type: number }
+        saldo: { type: number }
+        cambios: { type: boolean }
+        version: { type: string }
+        fecha_inicio: { type: string }
+        fecha_fin: { type: string }
+    EquipoPropuesto:
+      type: object
+      properties:
+        equipo_id: { type: integer }
+        codigo_interno: { type: string }
+        tarifa: { type: number }
+    Propuesta:
+      type: object
+      properties:
+        fecha_inicio: { $ref: '#/components/schemas/FechaNegocio' }
+        fecha_fin: { $ref: '#/components/schemas/FechaNegocio' }
+        equipo_ids: { type: array, items: { type: integer } }
+    Modificacion:
+      type: object
+      properties:
+        resumen: { $ref: '#/components/schemas/ResumenModificacion' }
+        equipos: { type: array, items: { $ref: '#/components/schemas/EquipoPropuesto' } }
+        propuesta: { $ref: '#/components/schemas/Propuesta' }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        codigo_sql: { type: integer }
   securitySchemes:
     bearerAuth:
       type: http

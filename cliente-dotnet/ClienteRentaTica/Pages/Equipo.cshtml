@@ -2,8 +2,8 @@
 @model ClienteRentaTica.Pages.EquipoModel
 @using static ClienteRentaTica.Pages.ReservaModel
 @{ Layout=null; }
-<!doctype html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Equipo · RentaTica</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head><body><main class="shell detail-shell">
-<header class="hero detail-hero"><div><p class="eyebrow">Inventario · RentaTica</p><h1>Ficha de equipo</h1></div><a asp-page="/Index" class="button ghost">Volver al inventario</a><a asp-page="/Equipo" asp-route-id="@Model.Id" class="button ghost">Actualizar ficha</a></header>
+<!doctype html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Equipo · RentaTica</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head><body class="app-body"><partial name="_AppNavigation" /><main id="contenido-principal" class="shell detail-shell app-content" tabindex="-1">
+<header class="hero detail-hero"><div><p class="eyebrow">Inventario · RentaTica</p><h1>Ficha de equipo</h1></div><a asp-page="/Inventario" class="button ghost">Volver al inventario</a><a asp-page="/Equipo" asp-route-id="@Model.Id" class="button ghost">Actualizar ficha</a></header>
 @if(Model.Error is not null){<div class="notice error" role="alert">@Model.Error</div>}
 @if(Model.Notice is not null){<div class="notice success" role="status">@Model.Notice</div>}
 @if(Model.Data.HasValue){

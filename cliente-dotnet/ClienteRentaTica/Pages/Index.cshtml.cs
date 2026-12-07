@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -25,6 +26,10 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
     private const string EmailKey = "rentatica-user-email";
     private const string NameKey = "rentatica-user-name";
     private const string RoleKey = "rentatica-user-role";
+    private static readonly HashSet<string> EstadosInventario = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Disponible", "Reservado", "Alquilado", "Mantenimiento", "Averiado", "Fuera de servicio"
+    };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -50,9 +55,36 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
     [BindProperty]
     public string FiltroEstadoReserva { get; set; } = "";
 
+    [BindProperty]
+    public int AgendaAnio { get; set; } = DateTime.Now.Year;
+
+    [BindProperty]
+    public int AgendaMes { get; set; } = DateTime.Now.Month;
+
     public List<ReservationSummary> ReservasVisibles => string.IsNullOrWhiteSpace(FiltroEstadoReserva)
         ? Reservas
         : Reservas.Where(reserva => reserva.Estado.Equals(FiltroEstadoReserva, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    public DateTime PrimerDiaAgenda => new(AgendaAnio, AgendaMes, 1);
+    public string TituloAgenda => PrimerDiaAgenda.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("es-CR"));
+    public int ReservasEnAgenda => ReservasVisibles.Count(reserva => reserva.FechaInicio < PrimerDiaAgenda.AddMonths(1) && reserva.FechaFin > PrimerDiaAgenda);
+    public IReadOnlyList<AgendaDia> DiasAgenda
+    {
+        get
+        {
+            var primerDiaVisible = PrimerDiaAgenda.AddDays(-(((int)PrimerDiaAgenda.DayOfWeek + 6) % 7));
+            return Enumerable.Range(0, 42).Select(offset =>
+            {
+                var fecha = primerDiaVisible.AddDays(offset);
+                var eventos = ReservasVisibles
+                    .Where(reserva => reserva.FechaInicio < fecha.AddDays(1) && reserva.FechaFin > fecha)
+                    .OrderBy(reserva => reserva.FechaInicio)
+                    .ThenBy(reserva => reserva.ReservaId)
+                    .ToList();
+                return new AgendaDia(fecha, fecha.Month == AgendaMes, fecha.Date == DateTime.Today, eventos);
+            }).ToArray();
+        }
+    }
 
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(HttpContext.Session.GetString(TokenKey));
     public string DisplayEmail => HttpContext.Session.GetString(EmailKey) ?? "";
@@ -66,11 +98,7 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
     public string ConsultaTitulo => ConsultaEsReporte ? "Inventario por categoría" : $"Equipos: {Estado}";
     public string? ResponseJson { get; private set; }
 
-    public async Task OnGetAsync()
-    {
-        SetFormDefaults();
-        await LoadReferenceDataAsync();
-    }
+    public Task OnGetAsync() => Task.CompletedTask;
 
     public async Task<IActionResult> OnPostLoginAsync()
     {
@@ -111,9 +139,7 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
 
             Input.Password = "";
             ModelState.Clear();
-            StatusMessage = "Sesión iniciada. Ya puedes crear una reserva de prueba.";
-            SetFormDefaults();
-            await LoadReferenceDataAsync();
+            StatusMessage = "Sesión iniciada. Elige una sección para continuar.";
             return Page();
         }
         catch (HttpRequestException)
@@ -130,8 +156,15 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
 
     public async Task<IActionResult> OnPostEquiposAsync()
     {
-        var estado = Uri.EscapeDataString(Estado ?? "Disponible");
-        return await GetProtectedPageAsync("api/equipos?estado=" + estado, "Consulta de equipos completada.");
+        if (string.IsNullOrWhiteSpace(Estado) || !EstadosInventario.Contains(Estado))
+        {
+            ErrorMessage = "Selecciona un estado de inventario válido.";
+            await LoadReferenceDataAsync();
+            return Page();
+        }
+        await LoadInventoryAsync();
+        await LoadReferenceDataAsync();
+        return Page();
     }
 
     public async Task<IActionResult> OnPostReporteInventarioAsync()
@@ -204,6 +237,24 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
         return Page();
     }
 
+    private async Task LoadInventoryAsync()
+    {
+        var estado = Uri.EscapeDataString(Estado ?? "Disponible");
+        var body = await SendProtectedAsync(HttpMethod.Get, "api/equipos?estado=" + estado);
+        if (body is null) return;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            ConsultaFilas = document.RootElement.GetProperty("datos").EnumerateArray().Select(row => row.Clone()).ToList();
+            ConsultaEsReporte = false;
+            StatusMessage = $"Inventario: {Estado}.";
+        }
+        catch (JsonException)
+        {
+            ErrorMessage = "No se pudo leer la consulta de inventario.";
+        }
+    }
+
     private async Task<string?> SendProtectedAsync(HttpMethod method, string path, object? payload = null)
     {
         var token = HttpContext.Session.GetString(TokenKey);
@@ -249,6 +300,11 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
 
     private async Task LoadReferenceDataAsync()
     {
+        if (AgendaAnio is < 1900 or > 9998 || AgendaMes is < 1 or > 12)
+        {
+            AgendaAnio = DateTime.Today.Year;
+            AgendaMes = DateTime.Today.Month;
+        }
         Clientes = [];
         EquiposDisponibles = [];
         Reservas = [];
@@ -392,6 +448,12 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
             "Cancelada" => "cancelled",
             _ => "unknown"
         };
+    }
+
+    public sealed record AgendaDia(DateTime Fecha, bool EsDelMes, bool EsHoy, List<ReservationSummary> Reservas)
+    {
+        public IEnumerable<ReservationSummary> ReservasVisibles => Reservas.Take(3);
+        public int ReservasOcultas => Math.Max(0, Reservas.Count - 3);
     }
     public sealed class CustomerOption
     {

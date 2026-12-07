@@ -3,7 +3,7 @@
 @using static ClienteRentaTica.Pages.ReservaModel
 @{ Layout = null; }
 <!doctype html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Modificar reserva #@Model.Id · RentaTica</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head>
-<body><main class="shell detail-shell">
+<body class="app-body"><partial name="_AppNavigation" /><main id="contenido-principal" class="shell detail-shell app-content" tabindex="-1">
 <header class="hero detail-hero"><div><p class="eyebrow">RentaTica · Reserva anticipada</p><h1>Modificar reserva #@Model.Id</h1></div><a class="button ghost" asp-page="/Reserva" asp-route-id="@Model.Id">Volver a la ficha</a></header>
 @if (Model.Error is not null) { <div class="notice error" role="alert">@Model.Error</div> }
 @if (Model.Editable)
