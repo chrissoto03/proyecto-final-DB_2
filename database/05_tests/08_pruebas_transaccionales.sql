@@ -38,7 +38,7 @@ DECLARE @metodo_pago_id INT=(SELECT metodo_pago_id FROM renta.MetodoPago WHERE n
 EXEC renta.usp_Negocio_Crear @nombre='Negocio prueba 08',@email_contacto='neg08@prueba.test',@negocio_id=@negocio_id OUTPUT;
 EXEC renta.usp_Usuario_CrearEmpleado @nombre_completo='Operador 08',@email='oper@prueba08.test',
  @password=N'Clave1234',@rol_nombre='Operador',@negocio_id=@negocio_id,@usuario_id=@operador_id OUTPUT;
-EXEC renta.usp_Usuario_Registrar @nombre_completo='Cliente 08',@email='cli@prueba08.test',
+EXEC renta.usp_Usuario_Registrar @negocio_gestor_id=@negocio_id, @nombre_completo='Cliente 08',@email='cli@prueba08.test',
  @password=N'Clave1234',@usuario_id=@cliente_id OUTPUT;
 EXEC renta.usp_CategoriaEquipo_Crear @negocio_id=@negocio_id,@nombre='Bicicleta 08',
  @tarifa_hora=10,@tarifa_dia=20,@monto_deposito=0,@categoria_id=@categoria_id OUTPUT;

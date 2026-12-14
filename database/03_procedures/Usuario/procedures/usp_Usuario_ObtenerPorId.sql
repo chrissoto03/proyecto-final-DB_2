@@ -2,7 +2,8 @@ USE RentaTicaDB;
 GO
 
 CREATE OR ALTER PROCEDURE renta.usp_Usuario_ObtenerPorId
-    @usuario_id INT
+    @usuario_id INT,
+    @gestor_id INT = NULL
 AS
 /* ----------------------------------------------------------------------------
    Nombre:      usp_Usuario_ObtenerPorId
@@ -17,6 +18,13 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @gestor_id IS NOT NULL
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM renta.fn_ClientesDelNegocio(@gestor_id) WHERE usuario_id=@usuario_id)
+                THROW 50001, 'El cliente no existe en este negocio.', 1;
+            SELECT * FROM renta.fn_ClientesDelNegocio(@gestor_id) WHERE usuario_id=@usuario_id;
+            RETURN;
+        END
         IF NOT EXISTS (SELECT 1 FROM renta.Usuario WHERE usuario_id = @usuario_id)
             THROW 50001, 'El usuario no existe.', 1;
 

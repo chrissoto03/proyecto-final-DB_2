@@ -3,7 +3,8 @@ GO
 
 CREATE OR ALTER PROCEDURE renta.usp_Usuario_Listar
     @negocio_id INT = NULL,
-    @rol_id     INT = NULL
+    @rol_id     INT = NULL,
+    @gestor_id INT = NULL
 AS
 /* ----------------------------------------------------------------------------
    Nombre:      usp_Usuario_Listar
@@ -17,6 +18,11 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @gestor_id IS NOT NULL
+        BEGIN
+            SELECT * FROM renta.fn_ClientesDelNegocio(@gestor_id) ORDER BY nombre_completo, usuario_id;
+            RETURN;
+        END
         SELECT u.usuario_id, u.nombre_completo, u.email, u.telefono,
                r.nombre AS rol, u.negocio_id, u.fecha_creacion
         FROM renta.Usuario u

@@ -11,6 +11,9 @@ public sealed class ModificarReservaModel(IHttpClientFactory factory) : PageMode
     [BindProperty] public DateTime Fin { get; set; }
     [BindProperty] public int[] Equipos { get; set; } = [];
     [BindProperty] public string? Confirmacion { get; set; }
+    [BindProperty] public int? ClienteId { get; set; }
+    public List<JsonElement> Clientes { get; private set; } = [];
+    public bool EnCurso { get; private set; }
     public JsonElement? Revision { get; private set; }
     public List<JsonElement> Catalogo { get; private set; } = [];
     public string? Error { get; private set; }
@@ -30,7 +33,7 @@ public sealed class ModificarReservaModel(IHttpClientFactory factory) : PageMode
         if (!await Load(false)) return Page();
         if (!ModelState.IsValid || Inicio == default || Fin == default)
         { Error = "Indica fechas y horas válidas."; return Page(); }
-        if (Inicio <= HoraServidor)
+        if (!EnCurso && Inicio <= HoraServidor)
         { Error = "El nuevo inicio debe ser futuro, según la hora del negocio."; return Page(); }
         if (Fin <= Inicio)
         { Error = "El fin debe ser posterior al inicio."; return Page(); }
@@ -48,6 +51,7 @@ public sealed class ModificarReservaModel(IHttpClientFactory factory) : PageMode
         {
             fecha_inicio = Inicio.ToString("yyyy-MM-ddTHH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture),
             fecha_fin = Fin.ToString("yyyy-MM-ddTHH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture),
+            cliente_id = ClienteId,
             equipo_ids = Equipos
         });
         SetReview(result);
@@ -57,7 +61,7 @@ public sealed class ModificarReservaModel(IHttpClientFactory factory) : PageMode
     {
         Id = id;
         if (!await Load(false)) return Page();
-        var result = await Send(HttpMethod.Post, $"api/reservas/{Id}/modificacion/confirmar", new { confirmacion = Confirmacion });
+        var result = await Send(HttpMethod.Put, $"api/reservas/{Id}", new { confirmacion = Confirmacion });
         if (ApiOk) return RedirectToPage("/Reserva", new { id = Id, resultado = "modificacion" });
         SetReview(result);
         return Page();
@@ -84,7 +88,14 @@ public sealed class ModificarReservaModel(IHttpClientFactory factory) : PageMode
             && r.GetProperty("estado").GetString() is "Pendiente" or "Confirmada"
             && r.GetProperty("hora_servidor").GetDateTime() < r.GetProperty("fecha_inicio").GetDateTime()
             && details.All(d => !ReservaModel.Has(d, "fecha_hora_entrega") && !ReservaModel.Has(d, "fecha_hora_devolucion"));
-        if (!Editable) { Error = "Esta reserva ya no admite modificaciones: debe ser anticipada, no haber iniciado y no tener equipos entregados."; return false; }
+        EnCurso = r.GetProperty("estado").GetString() == "En curso" && details.Length > 0
+            && details.All(d => ReservaModel.Has(d, "fecha_hora_entrega") && !ReservaModel.Has(d, "fecha_hora_devolucion"));
+        Editable |= EnCurso;
+        if (!Editable) { Error = "El estado de la reserva o sus movimientos de entrega y devolución impiden corregirla."; return false; }
+        var clientes = await Send(HttpMethod.Get, "api/clientes");
+        if (!ApiOk || clientes is null) return false;
+        Clientes = clientes.Value.GetProperty("datos").EnumerateArray().ToList();
+        ClienteId ??= r.GetProperty("cliente_id").GetInt32();
         if (defaults)
         {
             Inicio = r.GetProperty("fecha_inicio").GetDateTime();

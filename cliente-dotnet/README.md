@@ -1,5 +1,10 @@
 # Cliente .NET de RentaTica
 
+[Instalación del acceso SQL y prueba reproducible de defensa](../docs/acceso-sql.md).
+
+[Entrega CRUD por tabla, migración y demostración desde Swagger y Razor](../docs/cobertura-crud.md).
+
+
 Aplicación de demostración en Razor Pages. Permite crear reservas, registrar pagos y devoluciones, consultar inventario y ver las reservas del negocio. La lógica de negocio y las transacciones se ejecutan en los procedimientos almacenados de SQL Server; el cliente .NET consume el API Node por HTTP.
 
 ## Requisitos

@@ -1,12 +1,15 @@
 # RentaTica API
 
+[Entrega CRUD por tabla, migración y demostración desde Swagger y Razor](../docs/cobertura-crud.md).
+
+
 API REST para SQL Server. La autenticación delega al SP `renta.usp_Auth_ValidarCredenciales`; las rutas reciben JWT y ejecutan procedimientos almacenados. El negocio y el usuario se toman de los claims firmados, nunca del cuerpo enviado por el cliente.
 
 ## Requisitos e instalación
 
 - Node.js 20 o superior.
 - SQL Server accesible desde la computadora que ejecuta el API.
-- El usuario de Windows que ejecuta Node debe tener permiso de ejecutar los SPs usados por la API en `RentaTicaDB`.
+- El proceso usa el perfil SQL `rt_api`. El [procedimiento de acceso SQL](../docs/acceso-sql.md) cubre la instalación, las variables privadas y la comprobación de identidad.
 - TCP/IP habilitado y SQL Server Browser accesible para resolver `CCC\MSSQLSERVER01`.
 
 Desde esta carpeta:
@@ -14,7 +17,7 @@ Desde esta carpeta:
 1. Copia `.env.example` a `.env` si aún no existe.
 2. Configura un `JWT_SECRET` aleatorio de al menos 32 bytes; no lo compartas ni lo subas.
 3. Revisa `DB_SERVER=CCC\MSSQLSERVER01` y `DB_NAME=RentaTicaDB`.
-4. Ejecuta `npm.cmd install` una vez.
+4. Ejecuta `npm.cmd ci` una vez.
 5. Ejecuta `npm.cmd run check`.
 6. Ejecuta `npm.cmd start`.
 

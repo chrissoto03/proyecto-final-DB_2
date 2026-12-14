@@ -1,0 +1,37 @@
+# Cierre técnico para la defensa del 14 de diciembre de 2026
+
+**Dictamen.** Los tres perfiles SQL quedaron instalados y comprobados en `RentaTicaDB`. El API de demostración usa `app_user`. El ciclo de alquiler y la ficha de Razor se comprobaron con esa cuenta de servicio en una base desechable. [Configuración, evidencia y reproducción](acceso-sql.md).
+
+## Evidencia por componente
+
+| Componente de la rúbrica | Resultado comprobado |
+|---|---|
+| Acceso SQL · 15 % | Tres logins y usuarios instalados y probados en la compartida. El API usa 51 permisos de ejecución por objeto con `rt_api`. Se comprobó que `app_user` carece de `sysadmin` y `db_owner`. |
+| Procedimientos, funciones y triggers · 25 % | Inventario por nombre sin diferencias. Son 79 procedimientos con `NOCOUNT` y `TRY/CATCH`, 7 funciones y 2 triggers. El esquema `renta` contiene 12 tablas, 17 claves foráneas, restricciones CHECK y UNIQUE. Existen propuesta, diagrama ER y diccionario. La aprobación del docente y la justificación formal de 3FN quedan fuera de la evidencia de ejecución. |
+| Transacciones · 15 % | Nueve procedimientos con transacción explícita y rollback. Pasaron la entrega concurrente de dos unidades, el rechazo del segundo intento, la revisión invalidada por cambios y la reversión tras un fallo inducido. Los scripts SQL 02–10 terminaron con código cero en la base temporal. |
+| Optimización · 15 % | Hay planes reales y estadísticas antes y después para tres consultas. La evidencia guardada registra lecturas lógicas de inventario 425 → 5, reservas 162 → 162 e ingresos 82 → 82. Se verificaron los cuatro índices finales en la compartida. Las mediciones son las archivadas el 23 de noviembre. |
+| API REST · 15 % | Arranque por `src/server.js`, `/health` conectado, sintaxis Node correcta y JWT de 8 horas. OpenAPI 3.0.3 pasó el validador. Coincidieron los métodos y rutas de las 51 operaciones del API. Se comprobaron también los cuatro accesos de sistema, incluida la redirección de `/docs` a `/docs/`. Los procedimientos hacen el cálculo del precio y deciden el estado, la disponibilidad y el cobro. Express también valida entradas y compone algunas fichas usando varios procedimientos. |
+| Manual · 10 % | El PDF incorpora el inventario verificado y el anexo de acceso SQL, instalación y evidencia. |
+| Defensa · 5 % | Se probaron las operaciones de demostración. El límite escrito es de 30 minutos con preguntas individuales. El checkout incluye cambios locales y archivos sin seguimiento esenciales para la demo. El acceso del docente, la publicación de esta versión y la preparación individual no quedaron verificados. |
+
+## Qué se ejecutó
+
+- **Instalación y migraciones.** Se instalaron esquema, catálogos, funciones, procedimientos y triggers en una base nueva. En la compartida se cotejaron las definiciones incluidas en `actualizar_crud.sql`, la columna de gestor y sus restricciones. Los dos procedimientos de `actualizar_correcciones.sql` coinciden con sus fuentes. Esto comprueba el estado desplegado, con independencia de cómo se instaló.
+- **Swagger UI y API real.** En Edge se completó el CRUD de categorías con Administrador. Operador recibió 403 al crear, editar y eliminar. Sin token, la consulta devolvió 401. Se comprobaron clientes y equipos con y sin historial, anticipadas, Walk-in, revisión y confirmación, cancelación y eliminación. Con logins temporales legítimos de dos negocios se verificaron listados acotados y respuestas 404 al consultar o modificar registros ajenos. Un Cliente recibió 403 en gestión.
+- **Tablas dependientes.** Se consultaron líneas, pagos, depósitos y auditoría. La disponibilidad incluyó el equipo antes de reservar y lo excluyó para el intervalo ocupado. Se entregó una anticipada pagada, se devolvió averiado su equipo y se liquidó una garantía de 5 con devolución de 3 y retención de 2. En esa prueba se prepararon en SQL temporal el inicio de la ventana y la garantía existente. Se abrió, consultó, corrigió, finalizó y eliminó una orden de mantenimiento. También se consultaron roles y métodos de pago, y se consultó y editó el negocio propio.
+- **Razor.** Compilación .NET con cero errores y advertencias. Se recorrieron calendario, clientes, inventario, reservas y ficha. Se probaron alta, edición, baja, mensajes de historial, filtro, selección de fecha, corrección y reemplazo. En la lista, una devolución con saldo se clasifica como **Completada**. En la ficha aparece **Devolución registrada**, el importe de **Cobro pendiente** y el formulario de pago. Se cobró el saldo sugerido, apareció **Al día** y la API devolvió saldo cero. Las cinco pantallas se comprobaron a 1280 y 390 píxeles de ancho. Se inspeccionó visualmente la ficha en ambas medidas.
+- **Suites reutilizadas.** Pasaron `crud-swagger`, `ficha`, `entrega`, `modificacion`, `horas-inventario` y `mantenimiento`. El caso de solapamiento de disponibilidad se cubrió en la prueba de ciclo y en la suite de horas. Playwright se cargó del entorno local de pruebas. Para reproducir `crud-swagger`, usar `DB_NAME=RentaTica_PruebaCRUD_<sufijo>`, Edge y una instancia Razor con `RentaTicaApi__BaseUrl` apuntando a `TEST_API_PORT`. Usar `localhost` en `CLIENT_URL`, que es el host admitido por Razor.
+
+## Pendientes por impacto
+
+1. **Versión que recibirá el docente.** `git status --short` muestra rutas, pruebas, páginas y scripts aún locales. Una entrega basada solo en el último commit no contiene la versión aquí probada. Esta revisión se realizó sin commit ni publicación.
+2. **CRUD solicitado por el profesor.** El PDF exige operaciones implementadas en SQL, cliente de demostración, ejemplos JSON y defensa en vivo. Recomienda Swagger. La petición adicional es demostrar CRUD por tabla y equivalencia de operaciones de negocio desde Swagger. Hay evidencia funcional de las 12 tablas, con límites: roles y métodos de pago son catálogos globales de lectura, el negocio propio admite consulta y edición, los detalles se escriben con la reserva, y pagos y auditoría conservan historial. El depósito admite consulta y liquidación de uno existente. Falta una operación de cobro inicial en la API. Al abrir estas secciones en Swagger pueden reproducirse los límites. Si se exigen cuatro verbos independientes en cada tabla, esa exigencia sigue abierta.
+3. **Entrega.** Aprobar el conjunto local antes del commit y acordar la publicación y el acceso del docente.
+
+## Secuencia breve en Swagger
+
+1. Abrir `/docs/`, ejecutar `GET /health`, iniciar sesión como Administrador y usar **Authorize**. Crear, consultar y editar una categoría. Eliminar otra sin equipos.
+2. Iniciar sesión como Operador, actualizar **Authorize**, mostrar la denegación de escritura de categoría y crear un cliente y un equipo. Consultar disponibilidad.
+3. Crear una anticipada futura, revisar una corrección, pasar la confirmación al PUT, cancelar y eliminar antes de registrar pagos. Mostrar cómo vuelve la disponibilidad.
+4. Crear un Walk-in, abonar, devolver por detalle y consultar el saldo de la ficha. Registrar el pago restante y mostrar los movimientos. Para reemplazar el equipo, crear un nuevo Walk-in del mismo cliente después de la devolución.
+5. Usar una anticipada pagada dentro de su horario para demostrar entrega. Devolver el equipo averiado, abrir y cerrar mantenimiento y consultar auditoría. Si se demuestra liquidación de garantía, preparar una reserva de demostración con depósito existente en una base exclusiva.

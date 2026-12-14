@@ -5,23 +5,14 @@ info:
   description: |
     Las áreas siguientes agrupan las operaciones HTTP implementadas.
     Inicia sesión y usa el JWT en **Authorize** para las consultas y procesos del negocio.
-    Las rutas protegidas admiten Administrador y Operador, salvo la creación de reservas, exclusiva de Operador.
-
-    | Tabla | Operaciones disponibles por API |
-    | --- | --- |
-    | Usuario | Consultar clientes e iniciar sesión. |
-    | MetodoPago | Consultar el catálogo. |
-    | Equipo | Consultar por estado, disponibilidad y ficha. La entrega, devolución y mantenimiento actualizan su estado. |
-    | Reserva | Crear, listar, consultar, modificar anticipadas y entregar. |
-    | DetalleReserva | Gestionar los equipos mediante la reserva y registrar su devolución por detalle. |
-    | Pago | Registrar abonos y consultarlos en la ficha de la reserva. |
-    | Deposito | Consultar en la ficha y liquidar durante la devolución cuando corresponde. |
-    | Mantenimiento | Abrir, consultar el historial por equipo y finalizar. |
-    | Rol, Negocio, CategoriaEquipo y AuditoriaEquipo | Sin operaciones HTTP independientes. |
+    Las rutas protegidas requieren Administrador u Operador del negocio del JWT.
+    Solo Operador crea reservas. Solo Administrador modifica el negocio, administra categorías
+    y corrige o elimina órdenes de mantenimiento finalizadas (la corrección también admite abiertas).
+    Los catálogos globales se consultan. El historial financiero y la bitácora se conservan.
 
     Las fechas de reserva y disponibilidad son horas locales del negocio. El sufijo Z se admite por compatibilidad y conserva el mismo valor de reloj.
 servers:
-  - url: http://localhost:3000
+  - url: /
 tags:
   - name: Sistema
     description: Estado de la API y acceso a su documentación.
@@ -29,16 +20,25 @@ tags:
     description: Inicio de sesión y emisión de JWT.
   - name: Clientes
     description: Consulta de usuarios con rol Cliente.
-  - name: Inventario
-    description: Consulta y mantenimiento de equipos.
+  - name: Equipos
+  - name: Disponibilidad
+  - name: Categorías y tarifas
+  - name: Mantenimiento
   - name: Reservas
-    description: Consulta, creación, entrega y modificación de reservas.
+    description: Consultas de reservas y sus detalles.
+  - name: Creación de reservas
+  - name: Correcciones
+  - name: Entregas
+  - name: Cancelaciones
   - name: Pagos
     description: Métodos de pago y registro de pagos de alquiler.
   - name: Devoluciones
     description: Devolución de equipos y liquidación de depósitos.
   - name: Reportes
     description: Consultas y reportes del negocio.
+  - name: Administración
+  - name: Auditoría
+  - name: Depósitos
 paths:
   /docs:
     get:
@@ -83,7 +83,7 @@ paths:
               schema: { $ref: '#/components/schemas/Salud' }
   /api/equipos/disponibilidad:
     get:
-      tags: [Inventario]
+      tags: [Disponibilidad]
       summary: Equipos disponibles por rango y alquiler estimado
       description: Fechas locales del negocio, sin sufijo de zona horaria. La creación vuelve a validar disponibilidad dentro de su transacción.
       security: [{ bearerAuth: [] }]
@@ -144,9 +144,30 @@ paths:
             text/html:
               schema: { type: string }
   /api/equipos:
+    post:
+      tags: [Equipos]
+      summary: Crear equipo
+      description: Administrador u Operador. Ejecuta usp_Equipo_Crear.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosEquipo' }
+      responses:
+        '201':
+          description: Identificador del registro creado
+          content:
+            application/json:
+              schema: { type: object, properties: { equipo_id: { type: integer } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
     get:
-      tags: [Inventario]
-      summary: Lista equipos del negocio por estado
+      tags: [Equipos]
+      summary: Lista equipos de un estado o de todo el inventario (Todo)
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
@@ -154,7 +175,7 @@ paths:
           schema:
             type: string
             default: Disponible
-            enum: [Disponible, Reservado, Alquilado, Mantenimiento, Averiado, Fuera de servicio]
+            enum: [Todo, Disponible, Reservado, Alquilado, Mantenimiento, Averiado, Fuera de servicio]
       responses:
         '200':
           description: "Equipos consultados por procedimiento almacenado"
@@ -182,9 +203,30 @@ paths:
         '401': { $ref: '#/components/responses/SesionInvalida' }
         '403': { $ref: '#/components/responses/SinPermiso' }
   /api/clientes:
+    post:
+      tags: [Clientes]
+      summary: Crear cliente
+      description: Administrador u Operador. Ejecuta usp_Usuario_Registrar.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AltaCliente' }
+      responses:
+        '201':
+          description: Identificador del registro creado
+          content:
+            application/json:
+              schema: { type: object, properties: { usuario_id: { type: integer } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
     get:
       tags: [Clientes]
-      summary: Lista clientes disponibles para crear una reserva
+      summary: Lista clientes gestionados por el negocio e históricos con reservas en él
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -194,11 +236,6 @@ paths:
               schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Cliente' } } } }
         '401': { $ref: '#/components/responses/SesionInvalida' }
         '403': { $ref: '#/components/responses/SinPermiso' }
-        '503':
-          description: "El catálogo no contiene el rol Cliente"
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
   /api/metodos-pago:
     get:
       tags: [Pagos]
@@ -257,9 +294,9 @@ paths:
         '401': { $ref: '#/components/responses/SesionInvalida' }
         '403': { $ref: '#/components/responses/SinPermiso' }
     post:
-      tags: [Reservas]
+      tags: [Creación de reservas]
       summary: Crea una reserva con uno o más equipos
-      description: Requiere rol Operador. Walk-in exige una fecha de inicio válida y el servidor asigna la hora efectiva.
+      description: Requiere rol Operador. Una anticipada debe comenzar en el futuro. En Walk-in se envía un inicio válido y SQL asigna la hora efectiva. El equipo debe estar libre de entregas pendientes de devolución, aunque haya vencido el plazo anterior. El mantenimiento abierto y los períodos ocupados bloquean la creación.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -302,6 +339,67 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
   /api/reservas/{reserva_id}:
+    put:
+      tags: [Correcciones]
+      summary: Confirma exactamente la propuesta revisada
+      description: Revalida dentro de una transacción. No usa importes ni equipos del cuerpo fuera del token firmado. Si cambian la reserva, el precio o los pagos devuelve 409 con una nueva revisión cuando es válida. Una confirmación vencida exige volver a revisar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: reserva_id, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmacion]
+              properties:
+                confirmacion: { type: string }
+      responses:
+        '200':
+          description: "Modificación guardada o propuesta sin cambios conservada"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modificacion' }
+        '409':
+          description: "Requiere revisar y confirmar otra vez"
+          content:
+            application/json:
+              schema: { anyOf: [{ $ref: '#/components/schemas/Error' }, { allOf: [{ $ref: '#/components/schemas/Modificacion' }, { type: object, properties: { error: { type: string }, confirmacion: { type: string } } }] }] }
+        '403':
+          description: "Ya no se cumplen las reglas de modificación"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: "Reserva no encontrada en el negocio"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '400':
+          description: "Entrada o parámetros inválidos"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+    delete:
+      tags: [Cancelaciones]
+      summary: Eliminar reserva cancelada sin pagos ni depósito
+      description: Administrador u Operador. Ejecuta usp_Reserva_Eliminar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: reserva_id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Eliminar reserva cancelada sin pagos ni depósito
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
     get:
       tags: [Reservas]
       summary: Obtiene encabezado, detalles, pagos y depósito de una reserva del negocio
@@ -416,7 +514,7 @@ paths:
         '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/reservas/{reserva_id}/entrega:
     post:
-      tags: [Reservas]
+      tags: [Entregas]
       summary: Entrega todos los equipos de una reserva anticipada
       description: Requiere Confirmada, saldo del alquiler cero y horario SQL entre inicio inclusivo y fin exclusivo. Valida condiciones y otras entregas pendientes. El depósito es independiente.
       security: [{ bearerAuth: [] }]
@@ -446,7 +544,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
   /api/reservas/{id}/modificacion/equipos:
     get:
-      tags: [Reservas]
+      tags: [Correcciones]
       summary: Catálogo de equipos del negocio para modificar una reserva
       description: La disponibilidad del nuevo período se verifica al revisar y confirmar. Incluye equipos actualmente reservados para poder conservarlos.
       security: [{ bearerAuth: [] }]
@@ -472,8 +570,11 @@ paths:
         '403': { $ref: '#/components/responses/SinPermiso' }
   /api/reservas/{id}/modificacion/revisar:
     post:
-      tags: [Reservas]
-      summary: Revisa fechas, equipos y precio sin guardar
+      tags: [Correcciones]
+      summary: Revisa cliente, fechas, equipos y precio sin guardar
+      description: |
+        En una anticipada pendiente o confirmada, ambos inicios deben ser futuros y todos los equipos deben estar sin entregar. En curso se acepta el cliente del negocio y un nuevo fin futuro antes de la primera devolución. Envía el inicio y los equipos originales. Para sustituir equipo entregado registra la devolución y una nueva entrega mediante Walk-in.
+        Cambiar solo el cliente conserva el precio acordado. Cambiar el período o equipos recalcula cada unidad desde el inicio con las tarifas vigentes. Cada 24 horas se cobra un día y las horas restantes se redondean hacia arriba con tope diario. Los solapamientos con otra reserva activa, equipos inhabilitados, mantenimiento abierto y totales inferiores a los abonos impiden confirmar. La confirmación revalida la propuesta.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
@@ -485,6 +586,7 @@ paths:
               type: object
               required: [fecha_inicio, fecha_fin, equipo_ids]
               properties:
+                cliente_id: { type: integer, minimum: 1, description: Si se omite se conserva el cliente actual }
                 fecha_inicio: { type: string, example: '2027-01-10T08:00:00.000', description: Hora local del negocio sin zona horaria }
                 fecha_fin: { type: string, example: '2027-01-10T12:00:00.000' }
                 equipo_ids: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: integer, minimum: 1 } }
@@ -512,7 +614,7 @@ paths:
         '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/reservas/{id}/modificacion/confirmar:
     post:
-      tags: [Reservas]
+      tags: [Correcciones]
       summary: Confirma exactamente la propuesta revisada
       description: Revalida dentro de una transacción. No usa importes ni equipos del cuerpo fuera del token firmado. Si cambian la reserva, el precio o los pagos devuelve 409 con una nueva revisión cuando es válida. Una confirmación vencida exige volver a revisar.
       security: [{ bearerAuth: [] }]
@@ -556,7 +658,7 @@ paths:
         '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/equipos/{id}/ficha:
     get:
-      tags: [Inventario]
+      tags: [Equipos]
       summary: Ficha del equipo con historial de mantenimiento y reservas asociadas
       security: [{ bearerAuth: [] }]
       parameters:
@@ -581,7 +683,7 @@ paths:
         '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/equipos/{id}/mantenimientos:
     post:
-      tags: [Inventario]
+      tags: [Mantenimiento]
       summary: Inicia mantenimiento de un equipo Disponible o Averiado
       description: Usa el empleado y negocio autenticados y la fecha SQL. Rechaza mantenimiento abierto o alquiler pendiente de devolución.
       security: [{ bearerAuth: [] }]
@@ -622,7 +724,7 @@ paths:
         '401': { $ref: '#/components/responses/SesionInvalida' }
   /api/mantenimientos/{id}/finalizar:
     post:
-      tags: [Inventario]
+      tags: [Mantenimiento]
       summary: Cierra mantenimiento y registra el resultado explícito
       description: Disponible se convierte en Reservado si conserva reservas activas. No modifica pagos ni garantía. Requiere empleado activo del negocio.
       security: [{ bearerAuth: [] }]
@@ -660,8 +762,558 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/SesionInvalida' }
+  /api/clientes/{id}:
+    delete:
+      tags: [Clientes]
+      summary: Eliminar si no tiene historial o dependencias
+      description: Administrador u Operador. Ejecuta usp_Usuario_Eliminar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Eliminar si no tiene historial o dependencias
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    put:
+      tags: [Clientes]
+      summary: Editar cliente
+      description: Administrador u Operador. Ejecuta usp_Usuario_Modificar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosCliente' }
+      responses:
+        '200':
+          description: Editar cliente
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    get:
+      tags: [Clientes]
+      summary: Consultar usuario del negocio
+      description: Administrador u Operador. Ejecuta usp_Usuario_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar usuario del negocio
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cliente' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/equipos/{id}:
+    delete:
+      tags: [Equipos]
+      summary: Eliminar si no tiene historial o dependencias
+      description: Administrador u Operador. Ejecuta usp_Equipo_Eliminar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Eliminar si no tiene historial o dependencias
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    put:
+      tags: [Equipos]
+      summary: Editar equipo
+      description: Administrador u Operador. Ejecuta usp_Equipo_Modificar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosEquipo' }
+      responses:
+        '200':
+          description: Editar equipo
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/categorias:
+    post:
+      tags: [Categorías y tarifas]
+      summary: Crear categoria
+      description: Solo Administrador. Ejecuta usp_CategoriaEquipo_Crear.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosCategoria' }
+      responses:
+        '201':
+          description: Identificador del registro creado
+          content:
+            application/json:
+              schema: { type: object, properties: { categoria_id: { type: integer } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    get:
+      tags: [Categorías y tarifas]
+      summary: Listar categorías del negocio
+      description: Administrador u Operador. Ejecuta usp_CategoriaEquipo_Listar.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Listar categorías del negocio
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Categoria' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/categorias/{id}:
+    delete:
+      tags: [Categorías y tarifas]
+      summary: Eliminar si no tiene historial o dependencias
+      description: Solo Administrador. Ejecuta usp_CategoriaEquipo_Eliminar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Eliminar si no tiene historial o dependencias
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    put:
+      tags: [Categorías y tarifas]
+      summary: Editar categoria
+      description: Solo Administrador. Ejecuta usp_CategoriaEquipo_Modificar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosCategoria' }
+      responses:
+        '200':
+          description: Editar categoria
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    get:
+      tags: [Categorías y tarifas]
+      summary: Consultar categoriaequipo del negocio
+      description: Administrador u Operador. Ejecuta usp_CategoriaEquipo_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar categoriaequipo del negocio
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/negocio:
+    put:
+      tags: [Administración]
+      summary: Actualizar datos del negocio de la sesión
+      description: Solo Administrador. Ejecuta usp_Negocio_Modificar.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosNegocio' }
+      responses:
+        '200':
+          description: Actualizar datos del negocio de la sesión
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    get:
+      tags: [Administración]
+      summary: Consultar el negocio de la sesión
+      description: Administrador u Operador. Ejecuta usp_Negocio_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Consultar el negocio de la sesión
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Negocio' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/roles:
+    get:
+      tags: [Administración]
+      summary: Listar roles globales
+      description: Administrador u Operador. Ejecuta usp_Rol_Listar.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Listar roles globales
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Rol' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/roles/{id}:
+    get:
+      tags: [Administración]
+      summary: Consultar rol
+      description: Administrador u Operador. Ejecuta usp_Rol_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar rol
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rol' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/metodos-pago/{id}:
+    get:
+      tags: [Pagos]
+      summary: Consultar método de pago
+      description: Administrador u Operador. Ejecuta usp_MetodoPago_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar método de pago
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetodoPago' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/mantenimientos:
+    get:
+      tags: [Mantenimiento]
+      summary: Listar mantenimientos del negocio
+      description: Administrador u Operador. Ejecuta usp_Mantenimiento_Listar.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Listar mantenimientos del negocio
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Mantenimiento' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/mantenimientos/{id}:
+    delete:
+      tags: [Mantenimiento]
+      summary: Eliminar mantenimiento finalizado
+      description: Solo Administrador. Ejecuta usp_Mantenimiento_Eliminar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Eliminar mantenimiento finalizado
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    put:
+      tags: [Mantenimiento]
+      summary: Corregir tipo, descripción y costo
+      description: Solo Administrador. Ejecuta usp_Mantenimiento_Modificar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosMantenimiento' }
+      responses:
+        '200':
+          description: Corregir tipo, descripción y costo
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    get:
+      tags: [Mantenimiento]
+      summary: Consultar mantenimiento
+      description: Administrador u Operador. Ejecuta usp_Mantenimiento_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar mantenimiento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mantenimiento' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/reservas/{reserva_id}/detalles:
+    get:
+      tags: [Reservas]
+      summary: Listar líneas de una reserva
+      description: Administrador u Operador. Ejecuta usp_DetalleReserva_ListarPorReserva.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: reserva_id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Listar líneas de una reserva
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Detalle' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/detalles/{id}:
+    get:
+      tags: [Reservas]
+      summary: Consultar detalle
+      description: Administrador u Operador. Ejecuta usp_DetalleReserva_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar detalle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Detalle' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/pagos:
+    get:
+      tags: [Pagos]
+      summary: Listar pagos del negocio
+      description: Administrador u Operador. Ejecuta usp_Pago_Listar.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Listar pagos del negocio
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Pago' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/pagos/{id}:
+    get:
+      tags: [Pagos]
+      summary: Consultar pago
+      description: Administrador u Operador. Ejecuta usp_Pago_ObtenerPorId.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar pago
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pago' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/depositos:
+    get:
+      tags: [Depósitos]
+      summary: Listar depósitos del negocio
+      description: Administrador u Operador. Ejecuta usp_Deposito_Listar.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Listar depósitos del negocio
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/Deposito' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/reservas/{reserva_id}/deposito:
+    get:
+      tags: [Depósitos]
+      summary: Consultar garantía de la reserva
+      description: Administrador u Operador. Ejecuta usp_Deposito_ObtenerPorReserva.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: reserva_id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar garantía de la reserva
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deposito' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/auditoria:
+    get:
+      tags: [Auditoría]
+      summary: Consultar bitácora del negocio
+      description: Administrador u Operador. Ejecuta usp_AuditoriaEquipo_Listar.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Consultar bitácora del negocio
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/CambioEstado' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/equipos/{id}/auditoria:
+    get:
+      tags: [Auditoría]
+      summary: Consultar bitácora de un equipo
+      description: Administrador u Operador. Ejecuta usp_AuditoriaEquipo_ListarPorEquipo.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Consultar bitácora de un equipo
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { type: array, items: { $ref: '#/components/schemas/CambioEstado' } } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+  /api/reservas/{reserva_id}/cancelacion:
+    post:
+      tags: [Cancelaciones]
+      summary: Cancelar anticipada sin entrega, pagos ni depósito y liberar equipos sin otra reserva
+      description: Administrador u Operador. Ejecuta usp_Reserva_Cancelar.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: reserva_id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Cancelar anticipada sin entrega, pagos ni depósito y liberar equipos sin otra reserva
+          content:
+            application/json:
+              schema: { type: object, properties: { mensaje: { type: string } } }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/SesionInvalida' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
 components:
   responses:
+    Conflicto:
+      description: Duplicado, historial asociado o conflicto de estado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoEncontrado:
+      description: Registro inexistente en el ámbito solicitado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    EntradaInvalida:
+      description: Campos inválidos.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     SesionInvalida:
       description: Se requiere un token Bearer válido.
       content:
@@ -673,6 +1325,95 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    CambioEstado:
+      type: object
+      properties:
+        auditoria_id: { type: integer, minimum: 1 }
+        equipo_id: { type: integer, minimum: 1 }
+        usuario_id: { type: integer, nullable: true }
+        estado_anterior: { type: string }
+        estado_nuevo: { type: string }
+        fecha_hora: { type: string }
+    Rol:
+      type: object
+      properties:
+        rol_id: { type: integer, minimum: 1 }
+        nombre: { type: string }
+    DatosMantenimiento:
+      type: object
+      additionalProperties: false
+      required: [tipo, costo]
+      properties:
+        tipo: { type: string, enum: [Preventivo, Correctivo] }
+        descripcion: { type: string, maxLength: 300, nullable: true }
+        costo: { type: number, minimum: 0, maximum: 99999999.99, multipleOf: 0.01 }
+    Negocio:
+      type: object
+      properties:
+        negocio_id: { type: integer, minimum: 1 }
+        nombre: { type: string, maxLength: 100 }
+        direccion: { type: string, maxLength: 200, nullable: true }
+        telefono: { type: string, maxLength: 20, nullable: true }
+        email_contacto: { type: string, maxLength: 100 }
+        estado: { type: string }
+        fecha_registro: { type: string }
+    DatosNegocio:
+      type: object
+      additionalProperties: false
+      required: [nombre, email_contacto]
+      properties:
+        nombre: { type: string, maxLength: 100 }
+        direccion: { type: string, maxLength: 200, nullable: true }
+        telefono: { type: string, maxLength: 20, nullable: true }
+        email_contacto: { type: string, maxLength: 100 }
+    Categoria:
+      type: object
+      properties:
+        categoria_id: { type: integer, minimum: 1 }
+        nombre: { type: string, maxLength: 80 }
+        descripcion: { type: string, maxLength: 300, nullable: true }
+        tarifa_hora: { type: number, minimum: 0.01, maximum: 99999999.99, multipleOf: 0.01 }
+        tarifa_dia: { type: number, minimum: 0.01, maximum: 99999999.99, multipleOf: 0.01 }
+        monto_deposito: { type: number, minimum: 0, maximum: 99999999.99, multipleOf: 0.01 }
+    DatosCategoria:
+      type: object
+      additionalProperties: false
+      required: [nombre, tarifa_hora, tarifa_dia, monto_deposito]
+      properties:
+        nombre: { type: string, maxLength: 80 }
+        descripcion: { type: string, maxLength: 300, nullable: true }
+        tarifa_hora: { type: number, minimum: 0.01, maximum: 99999999.99, multipleOf: 0.01 }
+        tarifa_dia: { type: number, minimum: 0.01, maximum: 99999999.99, multipleOf: 0.01 }
+        monto_deposito: { type: number, minimum: 0, maximum: 99999999.99, multipleOf: 0.01 }
+    DatosEquipo:
+      type: object
+      additionalProperties: false
+      required: [categoria_id, codigo_interno]
+      properties:
+        categoria_id: { type: integer, minimum: 1 }
+        codigo_interno: { type: string, maxLength: 20 }
+        descripcion: { type: string, maxLength: 200, nullable: true }
+        notas: { type: string, maxLength: 300, nullable: true }
+        fecha_adquisicion: { type: string, format: date, nullable: true }
+    AltaCliente:
+      type: object
+      additionalProperties: false
+      required: [nombre_completo, email, password]
+      properties:
+        nombre_completo: { type: string, maxLength: 100 }
+        email: { type: string, maxLength: 100, format: email }
+        telefono: { type: string, maxLength: 20, nullable: true }
+        documento_identidad: { type: string, maxLength: 30, nullable: true }
+        password: { type: string, maxLength: 100, minLength: 8, format: password }
+    DatosCliente:
+      type: object
+      additionalProperties: false
+      required: [nombre_completo, email]
+      properties:
+        nombre_completo: { type: string, maxLength: 100 }
+        email: { type: string, maxLength: 100, format: email }
+        telefono: { type: string, maxLength: 20, nullable: true }
+        documento_identidad: { type: string, maxLength: 30, nullable: true }
     FechaNegocio:
       type: string
       description: Hora local SQL con segundos opcionales y hasta tres decimales.
@@ -701,6 +1442,8 @@ components:
     Cliente:
       type: object
       properties:
+        editable: { type: boolean }
+        documento_identidad: { type: string, nullable: true }
         usuario_id: { type: integer }
         nombre_completo: { type: string }
         email: { type: string }
@@ -877,6 +1620,8 @@ components:
     ResumenModificacion:
       type: object
       properties:
+        cliente_id: { type: integer }
+        precio_recalculado: { type: boolean }
         total_anterior: { type: number }
         total_nuevo: { type: number }
         abonos: { type: number }
@@ -894,6 +1639,7 @@ components:
     Propuesta:
       type: object
       properties:
+        cliente_id: { type: integer, nullable: true }
         fecha_inicio: { $ref: '#/components/schemas/FechaNegocio' }
         fecha_fin: { $ref: '#/components/schemas/FechaNegocio' }
         equipo_ids: { type: array, items: { type: integer } }

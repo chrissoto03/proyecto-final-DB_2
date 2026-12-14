@@ -35,6 +35,14 @@ public sealed class EquipoModel(IHttpClientFactory factory) : PageModel
   if(await Send(HttpMethod.Post,$"api/mantenimientos/{mantenimientoId}/finalizar",new {costo=Costo,estado_equipo=estadoEquipo}) is null)return Page();
   return RedirectToPage(new {id=Id,resultado="fin"});
  }
+ public async Task<IActionResult> OnPostEliminarAsync(int id)
+ {
+     Id = id;
+     if (await Send(HttpMethod.Delete, $"api/equipos/{id}") is not null)
+         return RedirectToPage("/Inventario");
+     await Load();
+     return Page();
+ }
  private async Task<bool> Load(){Data=await Send(HttpMethod.Get,$"api/equipos/{Id}/ficha");return Data.HasValue;}
  private async Task<JsonElement?> Send(HttpMethod method,string path,object? payload=null)
  {

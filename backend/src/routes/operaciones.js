@@ -47,21 +47,6 @@ async function getReservation(pool, reservaId, negocioId) {
   };
 }
 
-router.get('/clientes', ...staff, async (req, res, next) => {
-  try {
-    const pool = await getPool();
-    const roles = await pool.request().execute('renta.usp_Rol_Listar');
-    const clientRole = (roles.recordset || []).find(role => role.nombre === 'Cliente');
-    if (!clientRole) return res.status(503).json({ error: 'No está configurado el rol Cliente.' });
-    const result = await pool.request()
-      .input('rol_id', sql.Int, clientRole.rol_id)
-      .execute('renta.usp_Usuario_Listar');
-    return res.json({ datos: result.recordset || [] });
-  } catch (error) {
-    return next(error);
-  }
-});
-
 router.get('/metodos-pago', ...staff, async (_req, res, next) => {
   try {
     const pool = await getPool();

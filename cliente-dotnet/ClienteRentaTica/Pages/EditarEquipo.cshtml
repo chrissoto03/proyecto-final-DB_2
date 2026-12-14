@@ -1,0 +1,26 @@
+@page "/inventario/equipo/{id:int?}"
+@model ClienteRentaTica.Pages.EditarEquipoModel
+@{ Layout = null; }
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>@(Model.Id.HasValue ? "Editar equipo" : "Agregar equipo") · RentaTica</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head>
+<body class="app-body"><partial name="_AppNavigation" />
+<main id="contenido-principal" class="shell detail-shell app-content" tabindex="-1">
+<header class="hero detail-hero"><h1>@(Model.Id.HasValue ? "Editar equipo" : "Agregar equipo")</h1><a class="button ghost" asp-page="/Inventario">Volver al inventario</a></header>
+@if (Model.ErrorMessage is not null) { <div class="notice error" role="alert">@Model.ErrorMessage</div> }
+@if (Model.IsAuthenticated && Model.Categorias.Count > 0)
+{
+    <section class="card"><form method="post" asp-route-id="@Model.Id" class="form-grid">
+        <label asp-for="CategoriaId">Categoría</label><select asp-for="CategoriaId" required><option value="">Selecciona una categoría</option>
+        @foreach (var c in Model.Categorias) { <option value="@c.categoria_id">@c.nombre</option> }
+        </select>
+        <label asp-for="Codigo">Código interno</label><input asp-for="Codigo" maxlength="20" required />
+        <label asp-for="Descripcion">Descripción</label><input asp-for="Descripcion" maxlength="200" />
+        <label asp-for="Notas">Notas</label><textarea asp-for="Notas" maxlength="300"></textarea>
+        <label asp-for="Fecha">Fecha de adquisición</label><input asp-for="Fecha" type="date" />
+        <button class="button primary">Guardar equipo</button>
+    </form></section>
+}
+else if (Model.IsAuthenticated && Model.ErrorMessage is null)
+{ <section class="card"><p>Primero registra una categoría del negocio desde Swagger con rol Administrador.</p></section> }
+</main></body></html>

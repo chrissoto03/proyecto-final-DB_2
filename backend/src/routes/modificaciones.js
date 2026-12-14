@@ -16,14 +16,17 @@ function scope(req,res) {
 }
 function proposal(body) {
   const ids=body?.equipo_ids;
+  if (body?.cliente_id != null && !Number.isInteger(body.cliente_id)) return null;
+  if (body?.cliente_id != null && !positive(body.cliente_id)) return null;
   if (!readBusinessDate(body?.fecha_inicio)||!readBusinessDate(body?.fecha_fin)||readBusinessDate(body.fecha_fin)<=readBusinessDate(body.fecha_inicio)||!Array.isArray(ids)||ids.length<1||ids.length>20||ids.some(x=>!positive(x))||new Set(ids.map(Number)).size!==ids.length) return null;
-  return {fecha_inicio:body.fecha_inicio,fecha_fin:body.fecha_fin,equipo_ids:ids.map(Number).sort((a,b)=>a-b)};
+  return {cliente_id:body.cliente_id ?? null,fecha_inicio:body.fecha_inicio,fecha_fin:body.fecha_fin,equipo_ids:ids.map(Number).sort((a,b)=>a-b)};
 }
 async function calculate(req,p,confirm=false,version=null) {
   const pool=await getPool();
   const result=await pool.request().input('reserva_id',sql.Int,Number(req.params.id))
     .input('negocio_id',sql.Int,Number(req.auth.negocio_id)).input('usuario_id',sql.Int,Number(req.auth.sub))
     .input('fecha_inicio',sql.DateTime,readBusinessDate(p.fecha_inicio)).input('fecha_fin',sql.DateTime,readBusinessDate(p.fecha_fin))
+    .input('cliente_id',sql.Int,p.cliente_id ?? null)
     .input('equipos_json',sql.NVarChar(sql.MAX),JSON.stringify(p.equipo_ids))
     .input('confirmar',sql.Bit,confirm).input('version_esperada',sql.VarChar(64),version)
     .execute('renta.usp_Reserva_Modificar');
@@ -52,7 +55,7 @@ router.post('/reservas/:id/modificacion/revisar',async(req,res,next)=>{
   const p=proposal(req.body);if(!p)return res.status(400).json({error:'Indique fechas y entre 1 y 20 equipos validos.'});
   try {res.json(signed(req,await calculate(req,p)));}catch(e){next(e);}
 });
-router.post('/reservas/:id/modificacion/confirmar',async(req,res,next)=>{
+async function confirmar(req,res,next) {
   if(!scope(req,res))return;
   let quote;
   try {
@@ -66,5 +69,7 @@ router.post('/reservas/:id/modificacion/confirmar',async(req,res,next)=>{
     }
     next(e);
   }
-});
+}
+router.put('/reservas/:id', confirmar);
+router.post('/reservas/:id/modificacion/confirmar', confirmar);
 module.exports=router;

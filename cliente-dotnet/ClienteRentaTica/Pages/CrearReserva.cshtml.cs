@@ -13,10 +13,18 @@ public sealed class CrearReservaModel(IHttpClientFactory httpClientFactory) : Cl
     public bool DisponibilidadConsultada { get; private set; }
     public string? StatusMessage { get; private set; }
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(DateOnly? fecha, int? clienteId)
     {
         SetDefaults();
+        if (fecha is DateOnly dia && dia > DateOnly.FromDateTime(DateTime.Today) && dia.Year <= 9998)
+        {
+            Reserva.TipoReserva = "Anticipada";
+            Reserva.FechaInicio = dia.ToDateTime(new TimeOnly(8, 0));
+            Reserva.FechaFin = Reserva.FechaInicio.AddHours(2);
+        }
         await LoadReferenceDataAsync();
+        if (clienteId.HasValue && Clientes.Any(c => c.UsuarioId == clienteId.Value))
+            Reserva.ClienteId = clienteId.Value;
     }
 
     public async Task<IActionResult> OnPostDisponibilidadAsync()

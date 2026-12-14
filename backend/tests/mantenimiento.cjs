@@ -15,7 +15,7 @@ const app = require('../src/app');
       DECLARE @n INT,@u INT,@c INT,@cat INT,@e1 INT,@e2 INT,@r INT;
       EXEC renta.usp_Negocio_Crear @nombre='Temporal prueba entrega',@email_contacto=@email,@negocio_id=@n OUTPUT;
       EXEC renta.usp_Usuario_CrearEmpleado @nombre_completo='Operador temporal entrega',@email=@email,@password=N'TemporalEntrega2026!',@rol_nombre='Operador',@negocio_id=@n,@usuario_id=@u OUTPUT;
-      EXEC renta.usp_Usuario_Registrar @nombre_completo='Cliente temporal entrega',@email=@cliente,@password=N'TemporalEntrega2026!',@usuario_id=@c OUTPUT;
+      EXEC renta.usp_Usuario_Registrar @negocio_gestor_id=@n, @nombre_completo='Cliente temporal entrega',@email=@cliente,@password=N'TemporalEntrega2026!',@usuario_id=@c OUTPUT;
       EXEC renta.usp_CategoriaEquipo_Crear @negocio_id=@n,@nombre='Temporal entrega',@tarifa_hora=10,@tarifa_dia=40,@monto_deposito=5,@categoria_id=@cat OUTPUT;
       EXEC renta.usp_Equipo_Crear @negocio_id=@n,@categoria_id=@cat,@codigo_interno='ENT-001',@equipo_id=@e1 OUTPUT;
       EXEC renta.usp_Equipo_Crear @negocio_id=@n,@categoria_id=@cat,@codigo_interno='ENT-002',@equipo_id=@e2 OUTPUT;

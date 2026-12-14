@@ -18,8 +18,9 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        BEGIN TRANSACTION;
         DECLARE @estado VARCHAR(20) =
-            (SELECT estado FROM renta.Reserva WHERE reserva_id = @reserva_id AND negocio_id = @negocio_id);
+            (SELECT estado FROM renta.Reserva WITH (UPDLOCK,HOLDLOCK) WHERE reserva_id = @reserva_id AND negocio_id = @negocio_id);
 
         IF @estado IS NULL
             THROW 50001, 'La reserva no existe en este negocio.', 1;
@@ -28,8 +29,6 @@ BEGIN
         IF EXISTS (SELECT 1 FROM renta.Pago     WHERE reserva_id = @reserva_id)
            OR EXISTS (SELECT 1 FROM renta.Deposito WHERE reserva_id = @reserva_id)
             THROW 50002, 'La reserva tiene pagos o deposito registrados y debe conservarse.', 1;
-
-        BEGIN TRANSACTION;
 
         DELETE FROM renta.DetalleReserva WHERE reserva_id = @reserva_id;
         DELETE FROM renta.Reserva        WHERE reserva_id = @reserva_id;

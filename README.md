@@ -1,5 +1,10 @@
 # RentaTica
 
+[Instalación del acceso SQL y prueba reproducible de defensa](docs/acceso-sql.md).
+
+[Entrega CRUD por tabla, migración y demostración desde Swagger y Razor](docs/cobertura-crud.md).
+
+
 Proyecto SaaS para administrar alquileres de equipo. La lógica de negocio se
 implementa en SQL Server y el API actúa como capa de transporte.
 

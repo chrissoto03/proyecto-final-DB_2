@@ -15,7 +15,7 @@ const app = require('../src/app');
       DECLARE @n INT,@u INT,@c INT,@cat INT,@e1 INT,@e2 INT,@r INT;
       EXEC renta.usp_Negocio_Crear @nombre='Temporal prueba entrega',@email_contacto=@email,@negocio_id=@n OUTPUT;
       EXEC renta.usp_Usuario_CrearEmpleado @nombre_completo='Operador temporal entrega',@email=@email,@password=N'TemporalEntrega2026!',@rol_nombre='Operador',@negocio_id=@n,@usuario_id=@u OUTPUT;
-      EXEC renta.usp_Usuario_Registrar @nombre_completo='Cliente temporal entrega',@email=@cliente,@password=N'TemporalEntrega2026!',@usuario_id=@c OUTPUT;
+      EXEC renta.usp_Usuario_Registrar @negocio_gestor_id=@n, @nombre_completo='Cliente temporal entrega',@email=@cliente,@password=N'TemporalEntrega2026!',@usuario_id=@c OUTPUT;
       EXEC renta.usp_CategoriaEquipo_Crear @negocio_id=@n,@nombre='Temporal entrega',@tarifa_hora=10,@tarifa_dia=40,@monto_deposito=5,@categoria_id=@cat OUTPUT;
       EXEC renta.usp_Equipo_Crear @negocio_id=@n,@categoria_id=@cat,@codigo_interno='ENT-001',@equipo_id=@e1 OUTPUT;
       EXEC renta.usp_Equipo_Crear @negocio_id=@n,@categoria_id=@cat,@codigo_interno='ENT-002',@equipo_id=@e2 OUTPUT;
@@ -59,10 +59,15 @@ const app = require('../src/app');
       async function page(path,data){const r=await fetch(process.env.CLIENT_URL+path,{method:data?'POST':'GET',headers:{Cookie:[...cookies].map(([k,v])=>`${k}=${v}`).join('; '),...(data?{'Content-Type':'application/x-www-form-urlencoded'}:{})},body:data?new URLSearchParams(data):undefined});for(const c of r.headers.getSetCookie()){const p=c.split(';')[0],i=p.indexOf('=');cookies.set(p.slice(0,i),p.slice(i+1));}assert.equal(r.status,200);return r.text();}
       const csrf=h=>h.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/)[1];
       let html=await page('/');html=await page('/?handler=Login',{'Input.Email':`entrega-${tag}@prueba.test`,'Input.Password':'TemporalEntrega2026!',__RequestVerificationToken:csrf(html)});
-      html=await page('/?handler=Equipos',{Estado:'Averiado',__RequestVerificationToken:csrf(html)});assert.ok(html.includes('<table'));assert.ok(html.includes('ENT-002'));assert.ok(!html.includes('<pre>'));
-      html=await page('/?handler=Equipos',{Estado:'Mantenimiento',__RequestVerificationToken:csrf(html)});assert.ok(html.includes('No hay resultados para esta consulta.'));
-      html=await page('/?handler=ReporteInventario',{__RequestVerificationToken:csrf(html)});assert.ok(html.includes('<table'));assert.ok(html.includes('Fuera de operación'));assert.ok(!html.includes('<pre>'));
-      console.log('PASS Razor inventory table, empty-state message, category report without JSON');
+      html=await page('/inventario?estado=Averiado');
+      assert.ok(html.includes('<table')); assert.ok(html.includes('ENT-002'));
+      html=await page('/inventario?estado=Mantenimiento');
+      assert.ok(html.includes('No hay equipos para este filtro'));
+      html=await page('/inventario?estado=Todo');
+      assert.ok(html.includes('ENT-001') && html.includes('ENT-002'));
+      const report = await get('reportes/inventario');
+      assert.equal(report.status, 200); assert.equal(report.data.datos[0].total, 2);
+      console.log('PASS Razor inventory filters, complete inventory, empty state and API category report');
     }
   } finally {
     if(server) await new Promise(resolve=>server.close(resolve));

@@ -1,0 +1,47 @@
+@page "/clientes/{id:int?}"
+@model ClienteRentaTica.Pages.ClientesModel
+@{ Layout = null; }
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Clientes · RentaTica</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head>
+<body class="app-body"><partial name="_AppNavigation" />
+<main id="contenido-principal" class="shell detail-shell app-content" tabindex="-1">
+<header class="hero detail-hero"><h1>Clientes</h1><a class="button ghost" href="~/clientes">Nuevo cliente</a></header>
+@if (Model.ErrorMessage is not null) { <div class="notice error" role="alert">@Model.ErrorMessage</div> }
+@if (Model.IsAuthenticated)
+{
+    <section class="card"><h2>Clientes del negocio</h2>
+    @if (Model.Clientes.Count == 0) { <p>Todavía no hay clientes para mostrar.</p> }
+    else {
+        <div class="table-scroll"><table class="inventory-table"><thead><tr><th>Nombre</th><th>Correo</th><th>Gestión</th></tr></thead><tbody>
+        @foreach (var c in Model.Clientes) {
+            <tr><td><a asp-page="/Clientes" asp-route-id="@c.usuario_id">@c.nombre_completo</a></td><td>@c.email</td><td>@(c.editable ? "Del negocio" : "Histórico compartido")</td></tr>
+        }
+        </tbody></table></div>
+    }
+    </section>
+    @if (Model.Seleccionado is { editable: false } historico)
+    {
+        <section class="card"><h2>@historico.nombre_completo</h2><p>Cliente histórico compartido · Solo lectura</p>
+        <p>Correo · @historico.email</p><p>Teléfono · @(historico.telefono ?? "—")</p><p>Documento · @(historico.documento_identidad ?? "—")</p></section>
+    }
+    else if (Model.Seleccionado is not null || RouteData.Values["id"] is null)
+    {
+        <section class="card"><h2>@(Model.Seleccionado is null ? "Alta de cliente" : "Editar cliente")</h2>
+        <form method="post" class="form-grid">
+            <label asp-for="Nombre">Nombre completo</label><input asp-for="Nombre" maxlength="100" required />
+            <label asp-for="Correo">Correo electrónico</label><input asp-for="Correo" type="email" maxlength="100" required />
+            <label asp-for="Telefono">Teléfono</label><input asp-for="Telefono" type="tel" maxlength="20" />
+            <label asp-for="Documento">Documento de identidad</label><input asp-for="Documento" maxlength="30" />
+            @if (Model.Seleccionado is null) {
+                <label for="Clave">Contraseña inicial</label><input name="Clave" id="Clave" type="password" minlength="8" maxlength="100" autocomplete="new-password" required />
+            }
+            <button class="button primary">Guardar cliente</button>
+        </form>
+        @if (Model.Seleccionado is not null) {
+            <form method="post" asp-page-handler="Eliminar" asp-route-id="@Model.Seleccionado.usuario_id"><button class="button ghost">Eliminar cliente sin historial</button></form>
+        }
+        </section>
+    }
+}
+</main></body></html>

@@ -8,6 +8,10 @@
 @if(Model.Notice is not null){<div class="notice success" role="status">@Model.Notice</div>}
 @if(Model.Data.HasValue){
 <section class="card"><h2>@Text(Model.Equipo,"codigo_interno") · @Text(Model.Equipo,"categoria")</h2><p>@Text(Model.Equipo,"descripcion")</p><strong>Estado: @Text(Model.Equipo,"estado")</strong><p class="hint">Averiado, Mantenimiento y Fuera de servicio impiden ofrecer el equipo para reservas nuevas.</p></section>
+<section class="card"><h2>Datos de inventario</h2>
+<a class="button ghost" asp-page="/EditarEquipo" asp-route-id="@Model.Id">Editar equipo</a>
+<form method="post" asp-page-handler="Eliminar" asp-route-id="@Model.Id"><button class="button ghost">Eliminar equipo sin historial</button></form>
+</section>
 @if(Model.Reservas.Any()){
 <section class="card"><h2>Reservas asociadas que requieren atención</h2><p>La reparación no cancela ni cambia estas reservas. Si el equipo no estará listo, revisa la asignación desde su ficha.</p>
 @foreach(var r in Model.Reservas){<p><a asp-page="/Reserva" asp-route-id="@Text(r,"reserva_id")">Reserva #@Text(r,"reserva_id") · @Text(r,"cliente")</a> · @Text(r,"estado") · @Date(r,"fecha_inicio") — @Date(r,"fecha_fin")</p>}

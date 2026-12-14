@@ -5,43 +5,34 @@
 <!doctype html>
 <html lang="es">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Reserva #@Model.Id · RentaTica</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head>
-<body class="app-body"><partial name="_AppNavigation" /><main id="contenido-principal" class="shell detail-shell app-content" tabindex="-1">
-<header class="hero detail-hero"><div><p class="eyebrow">RentaTica</p><h1>Reserva #@Model.Id</h1></div><a asp-page="/Reservas" class="button ghost">Volver a reservas</a><a asp-page="/Reserva" asp-route-id="@Model.Id" class="button ghost">Actualizar ficha</a></header>
+<body class="app-body"><partial name="_AppNavigation" /><main id="contenido-principal" class="shell detail-shell app-content booking-detail" tabindex="-1">
+<header class="hero detail-hero"><div><p class="eyebrow">RentaTica</p><h1>Reserva #@Model.Id</h1></div><a asp-page="/Reservas" class="button ghost">Volver a reservas</a></header>
 @if (Model.Error is not null) { <div class="notice error" role="alert">@Model.Error</div> }
 @if (Model.Notice is not null) { <div class="notice success" role="status">@Model.Notice</div> }
 @if (Model.Loaded)
 {
     var r = Model.Header;
-    <section class="card"><h2>@Text(r, "cliente")</h2><p>@Text(r, "tipo_reserva") · <strong>@Text(r, "estado")</strong></p>
-    <div class="reservation-info">
-    <div><span>Inicio</span><strong>@Date(r, "fecha_inicio")</strong></div><div><span>Fin previsto</span><strong>@Date(r, "fecha_fin")</strong></div>
-    <div><span>Total del alquiler</span><strong>@Money(r, "monto_final").ToString("N2")</strong></div><div><span>Abonos al alquiler</span><strong>@Money(r, "total_pagado").ToString("N2")</strong></div><div><span>Saldo del alquiler</span><strong>@Money(r, "saldo").ToString("N2")</strong></div>
-    </div></section>
-    @if (Model.CanModify)
-    { <section class="card"><h2>Modificar la reserva</h2><p>Cambia fechas o equipos antes del inicio. Podrás revisar el nuevo precio y el saldo antes de confirmar.</p><a class="button ghost" asp-page="/ModificarReserva" asp-route-id="@Model.Id">Modificar fechas y equipos</a></section> }
-    @if (Model.CanPay)
-    {
-        <section class="card"><h2>Registrar abono o pago total</h2><p>Este pago corresponde al alquiler, no a la garantía. El monto sugerido cubre el saldo; puedes reducirlo para registrar un abono.</p>
-        <form method="post" asp-page-handler="Pagar" asp-route-id="@Model.Id" class="form-grid">
-        <label asp-for="Metodo">Método de pago</label><select asp-for="Metodo" required><option value="">Selecciona un método</option>@foreach (var m in Model.Methods) { <option value="@Text(m, "metodo_pago_id")">@Text(m, "nombre")</option> }</select>
-        <label asp-for="Monto">Monto recibido</label><input id="Monto" name="Monto" value="@Model.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture)" type="number" min="0.01" step="0.01" required /><button type="submit" class="button primary">Registrar pago</button>
-        </form></section>
-    }
-    @if (Model.AwaitingDelivery)
-    {
-        <section class="card"><span class="step">ENTREGA</span><h2>Entregar equipos al cliente</h2>
-        <p>Esta acción entrega todos los equipos de la reserva. Comprueba sus códigos en la lista inferior. Se registrará la hora real y el alquiler pasará a En curso.</p>
-        @if (Model.DeliveryBlock is string reason)
-        { <p role="status">@reason</p> }
-        else
-        {
-            <form method="post" asp-page-handler="Entregar" asp-route-id="@Model.Id">
-                <button type="submit" class="button primary">Entregar equipos</button>
-            </form>
-            <p class="hint">Al guardar se comprueba de nuevo el horario y que ningún equipo siga sin devolverse en otro alquiler.</p>
-        }
-        </section>
-    }
+    var estado = Text(r, "estado");
+    var saldo = Money(r, "saldo");
+    var cobroPendiente = saldo > 0 && estado != "Cancelada";
+    <section class="card booking-summary" aria-label="Resumen de la reserva">
+        <div>
+            <h2>@Text(r, "cliente")</h2>
+            <p>@Text(r, "tipo_reserva") · <strong>@(estado == "Completada" ? "Devolución registrada" : estado)</strong></p>
+            <dl class="booking-dates">
+                <div><dt>Inicio</dt><dd>@Date(r, "fecha_inicio")</dd></div>
+                <div><dt>Fin previsto</dt><dd>@Date(r, "fecha_fin")</dd></div>
+            </dl>
+        </div>
+        <div class="booking-balance">
+            <span>@(cobroPendiente ? "Cobro pendiente" : estado == "Cancelada" ? "Saldo registrado" : "Al día")</span>
+            <strong>₡@saldo.ToString("N2")</strong>
+            <p>Total ₡@Money(r, "monto_final").ToString("N2") · Abonos ₡@Money(r, "total_pagado").ToString("N2")</p>
+            @if (Model.CanPay) { <a class="button primary" href="#cobro">Ir a registrar pago</a> }
+        </div>
+    </section>
+    <div class="booking-columns">
+    <div class="booking-column">
     <section class="card"><h2>Equipos</h2>
     @foreach (var d in Model.Rows("detalles"))
     {
@@ -61,14 +52,63 @@
             }
             <button type="submit" class="button secondary">Devolver @Text(d, "codigo_interno")</button></form>
         }</article>
-    }</section>
+    }
+    @if (Model.HttpContext.Session.GetString("rentatica-user-role") == "Operador" && Model.Rows("detalles").Any(d => Has(d, "fecha_hora_devolucion")))
+    {
+        <details class="booking-options"><summary>Opciones de reemplazo</summary><a class="button ghost" asp-page="/CrearReserva" asp-route-clienteId="@Text(r, "cliente_id")">Crear Walk-in de reemplazo</a></details>
+    }
+    </section>
+    @if (Model.AwaitingDelivery || (Model.Staff && Text(r, "estado") == "Cancelada"))
+    {
+        var cancelada = Text(r, "estado") == "Cancelada";
+        <section class="card"><h2>@(cancelada ? "Eliminar reserva" : "Cancelar reserva")</h2>
+        @if (Model.Rows("pagos").Any() || Model.Rows("depositos").Any())
+        { <p>La reserva tiene pagos o depósito registrados. Se conserva su historial financiero.</p> }
+        else if (cancelada)
+        { <form method="post" asp-page-handler="Eliminar" asp-route-id="@Model.Id"><button class="button ghost">Eliminar definitivamente la reserva cancelada</button></form> }
+        else
+        { <p>Se liberarán los equipos que no tengan otro alquiler o reserva.</p><form method="post" asp-page-handler="Cancelar" asp-route-id="@Model.Id"><button class="button ghost">Cancelar esta reserva</button></form> }
+        </section>
+    }
+    @if (Model.CanModify)
+    {
+        <section class="card"><h2>Modificar la reserva</h2>
+            <a class="button ghost" asp-page="/ModificarReserva" asp-route-id="@Model.Id">Revisar corrección</a>
+        </section>
+    }
+    @if (Model.AwaitingDelivery)
+    {
+        <section class="card"><span class="step">ENTREGA</span><h2>Entregar equipos al cliente</h2>
+        <p>Esta acción entrega todos los equipos de la reserva. Comprueba sus códigos en la lista inferior. Se registrará la hora real y el alquiler pasará a En curso.</p>
+        @if (Model.DeliveryBlock is string reason)
+        { <p role="status">@reason</p> }
+        else
+        {
+            <form method="post" asp-page-handler="Entregar" asp-route-id="@Model.Id">
+                <button type="submit" class="button primary">Entregar equipos</button>
+            </form>
+            <p class="hint">Al guardar se comprueba de nuevo el horario y que ningún equipo siga sin devolverse en otro alquiler.</p>
+        }
+        </section>
+    }
+    </div>
+    <div class="booking-column">
+    @if (Model.CanPay)
+    {
+        <section class="card" id="cobro"><h2>Registrar pago</h2><p>El monto sugerido cubre el saldo. Puedes reducirlo para registrar un abono.</p>
+        <form method="post" asp-page-handler="Pagar" asp-route-id="@Model.Id" class="form-grid">
+        <label asp-for="Metodo">Método de pago</label><select asp-for="Metodo" required><option value="">Selecciona un método</option>@foreach (var m in Model.Methods) { <option value="@Text(m, "metodo_pago_id")">@Text(m, "nombre")</option> }</select>
+        <label asp-for="Monto">Monto recibido</label><input id="Monto" name="Monto" value="@Model.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture)" type="number" min="0.01" step="0.01" required /><button type="submit" class="button primary">Registrar pago</button>
+        </form></section>
+    }
     <section class="card"><h2>Pagos recibidos</h2>
     @if (!Model.Rows("pagos").Any()) { <p>No hay pagos registrados.</p> }
     @foreach (var p in Model.Rows("pagos")) { <p>@Date(p, "fecha_pago") · @Text(p, "metodo_pago") · @Money(p, "monto").ToString("N2") · @Text(p, "estado")</p> }
     </section>
-    <section class="card"><h2>Depósito de garantía</h2>
-    @if (!Model.Rows("depositos").Any()) { <p>No hay depósito de garantía registrado. Los abonos al alquiler no crean una garantía. Su registro todavía no está disponible en esta aplicación.</p> }
+    @if (Model.Rows("depositos").Any()) { <section class="card"><h2>Depósito de garantía</h2>
     @foreach (var p in Model.Rows("depositos")) { <p>Cobrado: @Money(p, "monto_cobrado").ToString("N2") · Devuelto: @Text(p, "monto_devuelto") · Retenido: @Text(p, "monto_retencion") · Liquidación: @Date(p, "fecha_devolucion")</p> }
-    </section>
+    </section> }
+    </div>
+    </div>
 }
 </main></body></html>

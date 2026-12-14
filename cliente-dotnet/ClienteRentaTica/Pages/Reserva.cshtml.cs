@@ -17,7 +17,8 @@ public sealed class ReservaModel(IHttpClientFactory factory) : PageModel
     [BindProperty, ModelBinder(BinderType = typeof(FormMoneyBinder))] public decimal Monto { get; set; }
     [BindProperty] public int Metodo { get; set; }
     public bool Staff => HttpContext.Session.GetString("rentatica-user-role") is "Operador" or "Administrador";
-    public bool CanModify => AwaitingDelivery && Has(Header, "hora_servidor")
+    public bool CanModify => (Loaded && Staff && Text(Header, "estado") == "En curso" && Rows("detalles").Any() && Rows("detalles").All(CanReturn))
+        || AwaitingDelivery && Has(Header, "hora_servidor")
         && Header.GetProperty("hora_servidor").GetDateTime() < Header.GetProperty("fecha_inicio").GetDateTime()
         && Rows("detalles").All(d => !Has(d, "fecha_hora_entrega") && !Has(d, "fecha_hora_devolucion"));
     public bool CanPay => Loaded && Staff && Text(Header, "estado") != "Cancelada" && Money(Header, "saldo") > 0;
@@ -59,7 +60,7 @@ public sealed class ReservaModel(IHttpClientFactory factory) : PageModel
         Id = id;
         if (!await Load()) return Page();
         Monto = Money(Header, "saldo");
-        Notice = resultado switch { "modificacion" => "Modificación guardada. Revisa las fechas, equipos y saldo actualizados.", "entrega" => "Equipos entregados. La reserva está en curso.", "pago" => "Pago registrado.", "devolucion" => "Devolución registrada.", _ => null };
+        Notice = resultado switch { "cancelada" => "Reserva cancelada.", "modificacion" => "Modificación guardada. Revisa las fechas, equipos y saldo actualizados.", "entrega" => "Equipos entregados. La reserva está en curso.", "pago" => "Pago registrado.", "devolucion" => "Devolución registrada.", _ => null };
         return Page();
     }
 
@@ -87,6 +88,24 @@ public sealed class ReservaModel(IHttpClientFactory factory) : PageModel
         if (await Send(HttpMethod.Post, $"api/devoluciones/{detalleId}", payload) is null)
         { await Load(); return Page(); }
         return RedirectToPage(new { id = Id, resultado = "devolucion" });
+    }
+
+    public async Task<IActionResult> OnPostCancelarAsync(int id)
+    {
+        Id = id;
+        if (await Send(HttpMethod.Post, $"api/reservas/{id}/cancelacion") is not null)
+            return RedirectToPage(new { id, resultado = "cancelada" });
+        await Load();
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostEliminarAsync(int id)
+    {
+        Id = id;
+        if (await Send(HttpMethod.Delete, $"api/reservas/{id}") is not null)
+            return RedirectToPage("/Reservas");
+        await Load();
+        return Page();
     }
 
     private async Task<bool> Load()

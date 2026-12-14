@@ -30,6 +30,7 @@
             <a asp-page="/Calendario" class="sidebar-link @(isCalendar ? "is-current" : "")" aria-current="@(isCalendar ? "page" : null)">
                 <span class="nav-icon" aria-hidden="true">□</span><span class="nav-text">Calendario</span>
             </a>
+            <a asp-page="/Clientes" class="sidebar-link @(path.StartsWith("/clientes", StringComparison.OrdinalIgnoreCase) ? "is-current" : "")"><span class="nav-icon" aria-hidden="true">♙</span><span class="nav-text">Clientes</span></a>
             <p class="sidebar-label">RESERVAS</p>
             <a asp-page="/CrearReserva" class="sidebar-link @(isCreateReservation ? "is-current" : "")" aria-current="@(isCreateReservation ? "page" : null)">
                 <span class="nav-icon" aria-hidden="true">＋</span><span class="nav-text">Crear reserva</span>

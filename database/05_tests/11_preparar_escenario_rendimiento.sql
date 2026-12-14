@@ -47,7 +47,7 @@ BEGIN TRY
     EXEC renta.usp_Usuario_CrearEmpleado @nombre_completo='Operador benchmark R4',
       @email='r4-benchmark-operador@prueba.test', @password=N'R4Benchmark2026!',
       @rol_nombre='Operador', @negocio_id=@negocio_id, @usuario_id=@operador_id OUTPUT;
-    EXEC renta.usp_Usuario_Registrar @nombre_completo='Cliente benchmark R4',
+    EXEC renta.usp_Usuario_Registrar @negocio_gestor_id=@negocio_id, @nombre_completo='Cliente benchmark R4',
       @email='r4-benchmark-cliente@prueba.test', @password=N'R4Benchmark2026!',
       @usuario_id=@cliente_id OUTPUT;
     EXEC renta.usp_CategoriaEquipo_Crear @negocio_id=@negocio_id, @nombre='Equipo R4 benchmark',

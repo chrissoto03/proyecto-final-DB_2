@@ -3,6 +3,7 @@
 (() => {
   const dates = [...document.querySelectorAll('input[type="datetime-local"]')];
   dates.forEach(original => {
+    if (original.readOnly) return;
     const parent = original.parentElement;
     const mainLabel = document.querySelector(`label[for="${original.id}"]`);
     const title = mainLabel?.textContent.trim() || 'Horario';

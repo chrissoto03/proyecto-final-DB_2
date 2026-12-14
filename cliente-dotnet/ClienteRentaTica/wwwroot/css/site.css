@@ -394,6 +394,10 @@ footer a { color: var(--muted); text-underline-offset: 3px; }
 .calendar-day.today { box-shadow: inset 0 0 0 2px #2b8a6d; background: #f5fbf8; }
 .calendar-date { align-self: flex-start; display: grid; min-width: 28px; min-height: 28px; place-items: center; border-radius: 50%; color: #46556a; font-size: 12px; font-weight: 700; text-decoration: none; }
 .calendar-day.today .calendar-date { color: #fff; background: var(--green); }
+.calendar-day details { flex: 1; }
+.calendar-day summary { cursor: pointer; min-height: 42px; color: var(--muted); font-size: 12px; }
+.calendar-day summary .calendar-date { display: inline-grid; }
+.calendar-day details[open] > a { margin-top: 6px; }
 .calendar-event { display: flex; min-width: 0; align-items: baseline; gap: 5px; overflow: hidden; padding: 5px 6px; border: 1px solid transparent; border-radius: 6px; font-size: 10px; font-weight: 650; line-height: 1.35; text-decoration: none; }
 .calendar-event:hover { filter: brightness(.96); text-decoration: underline; }
 .calendar-event time { flex: 0 0 auto; font-size: 9px; font-variant-numeric: tabular-nums; }
@@ -504,3 +508,28 @@ textarea { width: 100%; padding: 14px; border: 1px solid #cdd7e2; border-radius:
 .inventory-tabs a.is-active { color: var(--green-dark); background: #e4f2eb; box-shadow: inset 0 -2px var(--green); }
 @media (max-width: 900px) { .panel-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .panel-card { min-height: 96px; padding: 17px; } .inventory-page-heading { flex-direction: column; } }
+
+.booking-detail .booking-summary,
+.booking-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.booking-columns .card { min-width: 0; }
+.booking-dates { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin-bottom: 0; }
+.booking-dates dt { font-size: .875rem; }
+.booking-dates dd { margin: .25rem 0 0; font-weight: 600; }
+.booking-balance { padding: 1rem; background: #edf6f2; border-radius: .75rem; }
+.booking-balance > strong { display: block; font-size: clamp(1.5rem, 3vw, 2rem); }
+.booking-balance p { margin: .25rem 0 .75rem; }
+.booking-options { margin-top: 1rem; }
+.booking-options summary { cursor: pointer; font-weight: 600; }
+.booking-options[open] summary { margin-bottom: .75rem; }
+.booking-detail #cobro { scroll-margin-top: 1rem; }
+
+@media (max-width: 950px) {
+    .booking-detail .booking-summary,
+    .booking-columns { grid-template-columns: minmax(0, 1fr); }
+}

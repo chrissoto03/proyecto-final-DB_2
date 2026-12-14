@@ -7,7 +7,8 @@ CREATE OR ALTER PROCEDURE renta.usp_Usuario_Registrar
     @password            NVARCHAR(100),
     @telefono            VARCHAR(20) = NULL,
     @documento_identidad VARCHAR(30) = NULL,
-    @usuario_id          INT OUTPUT
+    @usuario_id          INT OUTPUT,
+    @negocio_gestor_id INT = NULL
 AS
 /* ----------------------------------------------------------------------------
    Nombre:      usp_Usuario_Registrar
@@ -30,7 +31,8 @@ BEGIN
             @documento_identidad = @documento_identidad,
             @rol_id              = @rol_cliente,
             @negocio_id          = NULL,
-            @usuario_id          = @usuario_id OUTPUT;
+            @usuario_id          = @usuario_id OUTPUT,
+            @negocio_gestor_id = @negocio_gestor_id;
     END TRY
     BEGIN CATCH
         THROW;

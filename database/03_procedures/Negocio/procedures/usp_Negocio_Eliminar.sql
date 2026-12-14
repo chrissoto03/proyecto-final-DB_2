@@ -18,7 +18,7 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM renta.Negocio WHERE negocio_id = @negocio_id)
             THROW 50001, 'El negocio no existe.', 1;
 
-        IF EXISTS (SELECT 1 FROM renta.Usuario         WHERE negocio_id = @negocio_id)
+        IF EXISTS (SELECT 1 FROM renta.Usuario WHERE negocio_id = @negocio_id OR negocio_gestor_id = @negocio_id)
            OR EXISTS (SELECT 1 FROM renta.CategoriaEquipo WHERE negocio_id = @negocio_id)
            OR EXISTS (SELECT 1 FROM renta.Reserva         WHERE negocio_id = @negocio_id)
             THROW 50002, 'El negocio tiene datos asociados. Suspendalo en lugar de eliminarlo.', 1;

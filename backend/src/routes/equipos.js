@@ -30,7 +30,7 @@ router.get('/disponibilidad', authenticate, requireRoles('Administrador', 'Opera
 });
 router.get('/', authenticate, requireRoles('Administrador', 'Operador'), async (req, res, next) => {
   const estado = req.query.estado || 'Disponible';
-  if (typeof estado !== 'string' || !allowedStates.has(estado)) {
+  if (typeof estado !== 'string' || (!allowedStates.has(estado) && estado !== 'Todo')) {
     return res.status(400).json({ error: 'El estado solicitado no es valido.' });
   }
   if (!Number.isInteger(req.auth.negocio_id)) {
@@ -40,8 +40,8 @@ router.get('/', authenticate, requireRoles('Administrador', 'Operador'), async (
     const pool = await getPool();
     const result = await pool.request()
       .input('negocio_id', sql.Int, req.auth.negocio_id)
-      .input('estado', sql.VarChar(20), estado)
-      .execute('renta.usp_Equipo_ListarPorEstado');
+      .input('estado', sql.VarChar(20), estado === 'Todo' ? null : estado)
+      .execute(estado === 'Todo' ? 'renta.usp_Equipo_Listar' : 'renta.usp_Equipo_ListarPorEstado');
     return res.json({ datos: result.recordset || [] });
   } catch (error) {
     return next(error);

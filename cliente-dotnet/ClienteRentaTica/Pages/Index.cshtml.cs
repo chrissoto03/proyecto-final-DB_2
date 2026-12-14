@@ -67,7 +67,7 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
 
     public DateTime PrimerDiaAgenda => new(AgendaAnio, AgendaMes, 1);
     public string TituloAgenda => PrimerDiaAgenda.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("es-CR"));
-    public int ReservasEnAgenda => ReservasVisibles.Count(reserva => reserva.FechaInicio < PrimerDiaAgenda.AddMonths(1) && reserva.FechaFin > PrimerDiaAgenda);
+    public int ReservasEnAgenda => ReservasVisibles.Count(reserva => reserva.FechaInicio >= PrimerDiaAgenda && reserva.FechaInicio < PrimerDiaAgenda.AddMonths(1));
     public IReadOnlyList<AgendaDia> DiasAgenda
     {
         get
@@ -77,7 +77,7 @@ public sealed class IndexModel(IHttpClientFactory httpClientFactory) : PageModel
             {
                 var fecha = primerDiaVisible.AddDays(offset);
                 var eventos = ReservasVisibles
-                    .Where(reserva => reserva.FechaInicio < fecha.AddDays(1) && reserva.FechaFin > fecha)
+                    .Where(reserva => reserva.FechaInicio.Date == fecha)
                     .OrderBy(reserva => reserva.FechaInicio)
                     .ThenBy(reserva => reserva.ReservaId)
                     .ToList();

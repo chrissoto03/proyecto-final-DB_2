@@ -13,7 +13,7 @@ async function page(path, data) {
 }
 function csrf(html) { const match = html.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/); assert.ok(match, 'antiforgery token'); return match[1]; }
 async function api(path, token, body) {
-  const r = await fetch('http://localhost:3000/api/' + path, {method:body ? 'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:body?JSON.stringify(body):undefined});
+  const r = await fetch((process.env.API_URL || 'http://localhost:3000') + '/api/' + path, {method:body ? 'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:body?JSON.stringify(body):undefined});
   const data = await r.json();
   if (data.reserva) delete data.reserva.hora_servidor;
   return { status:r.status, data };
@@ -36,6 +36,7 @@ async function api(path, token, body) {
     const [a,b]=reservations, aid=a.reserva.reserva_id,bid=b.reserva.reserva_id;
     let ui=await page('/');
     ui=await page('/?handler=Login',{'Input.Email':'operador.flujo@prueba.test','Input.Password':'RentaTicaFlujo2026!',__RequestVerificationToken:csrf(ui.html)});
+    ui=await page('/reservas');
     assert.ok(ui.html.includes(`/reservas/${aid}`),'List has detail link');
     const tabA=await page(`/reservas/${aid}`); const tabB=await page(`/reservas/${bid}`);
     assert.ok(tabA.html.includes('FLUJO-001')); assert.ok(tabB.html.includes('FLUJO-002'));

@@ -13,7 +13,8 @@ CREATE OR ALTER PROCEDURE renta.usp_Usuario_Crear
     @documento_identidad VARCHAR(30) = NULL,
     @rol_id              INT,
     @negocio_id          INT = NULL,
-    @usuario_id          INT OUTPUT
+    @usuario_id          INT OUTPUT,
+    @negocio_gestor_id INT = NULL
 AS
 /* ----------------------------------------------------------------------------
    Nombre:      usp_Usuario_Crear
@@ -48,14 +49,18 @@ BEGIN
            AND NOT EXISTS (SELECT 1 FROM renta.Negocio WHERE negocio_id = @negocio_id)
             THROW 50001, 'El negocio no existe.', 1;
 
+        IF @negocio_gestor_id IS NOT NULL AND (@requiere = 1 OR NOT EXISTS
+            (SELECT 1 FROM renta.Negocio WHERE negocio_id=@negocio_gestor_id AND estado='Activo'))
+            THROW 50004, 'El gestor debe ser un negocio activo y el usuario debe ser Cliente.', 1;
+
         DECLARE @salt VARCHAR(32) = CONVERT(VARCHAR(32), CRYPT_GEN_RANDOM(16), 2);
 
         INSERT INTO renta.Usuario
-            (nombre_completo, email, password_hash, telefono, documento_identidad, rol_id, negocio_id)
+            (nombre_completo, email, password_hash, telefono, documento_identidad, rol_id, negocio_id, negocio_gestor_id)
         VALUES
             (LTRIM(RTRIM(@nombre_completo)), LTRIM(RTRIM(@email)),
              renta.fn_HashPassword(@password, @salt),
-             @telefono, @documento_identidad, @rol_id, @negocio_id);
+             @telefono, @documento_identidad, @rol_id, @negocio_id, @negocio_gestor_id);
 
         SET @usuario_id = SCOPE_IDENTITY();
     END TRY

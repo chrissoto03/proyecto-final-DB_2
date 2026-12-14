@@ -1,5 +1,7 @@
 # RentaTica - SQL Server
 
+[Instalación del acceso SQL y prueba reproducible de defensa](../docs/acceso-sql.md).
+
 SQL Server 2019 o posterior. El esquema de negocio es `renta`; la lógica de
 negocio vive en funciones y procedimientos almacenados.
 
@@ -23,16 +25,16 @@ negocio vive en funciones y procedimientos almacenados.
 
 ## Inventario y cómo se cuenta
 
-El código fuente contiene **78 procedimientos almacenados, 6 funciones y 2
-triggers**. Los ocho procedimientos que usan transacciones explícitas forman
-parte de los 78 procedimientos; no son objetos adicionales:
+El código fuente contiene **79 procedimientos almacenados, 7 funciones y 2
+triggers**. Los nueve procedimientos que usan transacciones explícitas forman
+parte de los 79 procedimientos; no son objetos adicionales:
 
 - Transacciones: `usp_Mantenimiento_Crear`, `usp_Mantenimiento_Finalizar`,
-  `usp_Reserva_Eliminar`, `usp_Reserva_Crear`, `usp_Reserva_Entregar`, `usp_Reserva_Modificar`, `usp_Pago_Registrar` y
+  `usp_Reserva_Cancelar`, `usp_Reserva_Eliminar`, `usp_Reserva_Crear`, `usp_Reserva_Entregar`, `usp_Reserva_Modificar`, `usp_Pago_Registrar` y
   `usp_Equipo_Devolver`.
-- `sys.procedures` cuenta procedimientos almacenados, incluidas esas ocho
+- `sys.procedures` cuenta procedimientos almacenados, incluidas esas nueve
   transacciones. No cuenta funciones ni triggers.
-- Las seis funciones y los dos triggers se consultan en catálogos de sistema
+- Las siete funciones y los dos triggers se consultan en catálogos de sistema
   distintos.
 
 Antes de separar los objetos, estaban agrupados en seis archivos de
@@ -48,7 +50,7 @@ definición está en su propio archivo. La verificación recorre nombre por nomb
    del `01_rol.sql` al `12_auditoria_equipo.sql`.
 3. Ejecutar `01_seed/02_datos_iniciales.sql`.
 4. Instalar las funciones en este orden: `Usuario/fn_HashPassword.sql`,
-   `Usuario/fn_VerificarPassword.sql`, `Usuario/fn_RolRequiereNegocio.sql`,
+   `Usuario/fn_VerificarPassword.sql`, `Usuario/fn_ClientesDelNegocio.sql`, `Usuario/fn_RolRequiereNegocio.sql`,
    `CategoriaEquipo/fn_CalcularMontoAlquiler.sql`,
    `Equipo/fn_EquipoEstaDisponible.sql` y, al final,
    `Equipo/fn_EquiposDisponibles.sql` (depende de la función anterior).
@@ -57,12 +59,12 @@ definición está en su propio archivo. La verificación recorre nombre por nomb
    CategoriaEquipo, Equipo, Mantenimiento, Reserva, DetalleReserva, Pago,
    Deposito, AuditoriaEquipo y Reportes. Dentro de cada carpeta, ejecutar los
    archivos por nombre.
-6. Instalar los ocho procedimientos de las carpetas `transactions/`: primero
+6. Instalar los nueve procedimientos de las carpetas `transactions/`: primero
    Mantenimiento, Reserva, Pago y Equipo.
 7. Instalar los triggers de Usuario y Equipo.
 8. Ejecutar las pruebas numeradas de `05_tests/`.
 9. Ejecutar `06_validation/01_verificar_inventario_objetos.sql`. Debe mostrar
-   78 PROCEDURE, 6 FUNCTION, 2 TRIGGER y ninguna diferencia.
+   79 PROCEDURE, 7 FUNCTION, 2 TRIGGER y ninguna diferencia.
 
 Los scripts de tablas son solo para una base nueva; no ejecutarlos sobre la
 base existente porque las tablas ya están creadas. Funciones, procedimientos
@@ -87,4 +89,6 @@ objetos faltantes o inesperados en `renta`.
 
 La etapa de producto agrega `usp_Reserva_Entregar` al inventario histórico de R4. Para actualizar una instalación existente, ejecuta `03_procedures/Reserva/transactions/usp_Reserva_Entregar.sql` y `03_procedures/Reserva/procedures/usp_Reserva_ObtenerPorId.sql`. No recrees tablas ni escenarios de prueba.
 
-Para modificar anticipadas, instala `03_procedures/Reserva/transactions/usp_Reserva_Modificar.sql`. El mismo procedimiento revisa y confirma; en modo revisión no modifica datos. No agrega tablas. Inventario actual: 78 procedimientos (8 transaccionales), 6 funciones y 2 triggers.
+Para modificar anticipadas, instala `03_procedures/Reserva/transactions/usp_Reserva_Modificar.sql`. El mismo procedimiento revisa y confirma; en modo revisión no modifica datos. No agrega tablas. En esa etapa había 78 procedimientos, 6 funciones y 2 triggers.
+
+Para actualizar una instalación existente a la versión CRUD, desde la raíz del proyecto ejecute `sqlcmd -S "CCC\MSSQLSERVER01" -E -C -b -f 65001 -i database/actualizar_crud.sql`. La migración es transaccional y conserva los datos. La matriz y las pruebas están en [Cobertura CRUD](../docs/cobertura-crud.md).

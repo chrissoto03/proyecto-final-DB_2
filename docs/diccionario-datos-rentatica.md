@@ -51,6 +51,7 @@ Toda persona que inicia sesión: administradores y operadores pertenecen a un ne
 | documento_identidad | varchar(30) | pasaporte o cédula (clientes extranjeros) |
 | rol_id (FK → Rol) | int | NOT NULL |
 | negocio_id (FK → Negocio) | int | NULL — obligatorio solo si rol = Administrador/Operador |
+| negocio_gestor_id (FK → Negocio) | int | NULL en cuentas históricas y personal. Identifica el negocio que dio de alta al cliente desde la aplicación. |
 | fecha_creacion | datetime | default getdate() |
 
 > **Regla de negocio (candidata a trigger):** `negocio_id` debe ser NOT NULL cuando `rol` sea Administrador u Operador, y debe ser NULL cuando el rol sea Cliente. Esto no se puede expresar con un simple CHECK porque depende de otra tabla (Rol), así que es un buen candidato para el trigger obligatorio del proyecto.
@@ -172,11 +173,14 @@ Bitácora automática de cambios de estado del equipo (poblada por trigger — c
 
 ---
 
+Los clientes nuevos mantienen `negocio_id` NULL. El negocio gestor puede consultar y editar su ficha y eliminarla si carece de historial. Cada negocio puede consultar los clientes sin gestor que hayan reservado allí. Esas cuentas compartidas son de solo lectura.
+
 ## Relaciones y cardinalidad
 
 | Relación | Cardinalidad |
 |---|---|
 | Negocio — Usuario (admin/operador) | 1 : N |
+| Negocio — Usuario (gestor de cliente) | 1 : N, opcional para Usuario |
 | Rol — Usuario | 1 : N |
 | Negocio — CategoriaEquipo | 1 : N |
 | CategoriaEquipo — Equipo | 1 : N |

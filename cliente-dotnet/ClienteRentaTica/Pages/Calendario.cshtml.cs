@@ -18,7 +18,7 @@ public sealed class CalendarioModel(IHttpClientFactory httpClientFactory) : Clie
             return Enumerable.Range(0, 42).Select(offset =>
             {
                 var fecha = primerVisible.AddDays(offset);
-                var reservas = Reservas.Where(r => r.FechaInicio < fecha.AddDays(1) && r.FechaFin > fecha)
+                var reservas = Reservas.Where(r => r.FechaInicio.Date == fecha)
                     .OrderBy(r => r.FechaInicio).ThenBy(r => r.ReservaId).ToList();
                 return new AgendaDia(fecha, fecha.Month == Mes, fecha.Date == DateTime.Today, reservas);
             }).ToArray();
@@ -31,9 +31,5 @@ public sealed class CalendarioModel(IHttpClientFactory httpClientFactory) : Clie
         if (IsAuthenticated) Reservas = await LoadListAsync<IndexModel.ReservationSummary>("api/reservas");
     }
 
-    public sealed record AgendaDia(DateTime Fecha, bool EsDelMes, bool EsHoy, List<IndexModel.ReservationSummary> Reservas)
-    {
-        public IEnumerable<IndexModel.ReservationSummary> Visibles => Reservas.Take(3);
-        public int Ocultas => Math.Max(0, Reservas.Count - 3);
-    }
+    public sealed record AgendaDia(DateTime Fecha, bool EsDelMes, bool EsHoy, List<IndexModel.ReservationSummary> Reservas);
 }

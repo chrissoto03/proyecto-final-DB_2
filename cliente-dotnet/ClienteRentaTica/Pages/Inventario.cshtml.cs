@@ -11,7 +11,6 @@ public sealed class InventarioModel(IHttpClientFactory httpClientFactory) : Clie
         ("Alquilado", "Alquilado"), ("Mantenimiento", "En mantenimiento"), ("Averiado", "Averiado"),
         ("Fuera de servicio", "Fuera de servicio")
     ];
-    private static readonly string[] Estados = Pestanas.Skip(1).Select(tab => tab.Valor).ToArray();
     [BindProperty(SupportsGet = true)] public string Estado { get; set; } = "Todo";
     public List<JsonElement> Equipos { get; private set; } = [];
     public string Titulo => Pestanas.First(tab => tab.Valor.Equals(Estado, StringComparison.OrdinalIgnoreCase)).Etiqueta;
@@ -25,20 +24,8 @@ public sealed class InventarioModel(IHttpClientFactory httpClientFactory) : Clie
             Estado = "Todo";
         }
         if (!IsAuthenticated) return;
-        if (EsTodo)
-        {
-            foreach (var estado in Estados)
-            {
-                var rows = await LoadStateAsync(estado);
-                if (ErrorMessage is not null) { Equipos = []; return; }
-                Equipos.AddRange(rows);
-            }
-            Equipos = Equipos.OrderBy(e => Text(e, "codigo_interno"), StringComparer.OrdinalIgnoreCase).ToList();
-        }
-        else
-        {
-            Equipos = await LoadStateAsync(Estado);
-        }
+        Equipos = await LoadStateAsync(Estado);
+        if (EsTodo) Equipos = Equipos.OrderBy(e => Text(e, "codigo_interno"), StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private async Task<List<JsonElement>> LoadStateAsync(string estado)

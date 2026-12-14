@@ -30,7 +30,7 @@ DECLARE @negocio_id INT,@operador_id INT,@cliente_id INT,@categoria_id INT,@equi
 EXEC renta.usp_Negocio_Crear @nombre='Negocio prueba flujo API',@email_contacto='api-flujo@prueba.test',@negocio_id=@negocio_id OUTPUT;
 EXEC renta.usp_Usuario_CrearEmpleado @nombre_completo='Operador prueba flujo',@email='operador.flujo@prueba.test',
   @password=N'RentaTicaFlujo2026!',@rol_nombre='Operador',@negocio_id=@negocio_id,@usuario_id=@operador_id OUTPUT;
-EXEC renta.usp_Usuario_Registrar @nombre_completo='Cliente prueba flujo',@email='cliente.flujo@prueba.test',
+EXEC renta.usp_Usuario_Registrar @negocio_gestor_id=@negocio_id, @nombre_completo='Cliente prueba flujo',@email='cliente.flujo@prueba.test',
   @password=N'RentaTicaFlujo2026!',@usuario_id=@cliente_id OUTPUT;
 EXEC renta.usp_CategoriaEquipo_Crear @negocio_id=@negocio_id,@nombre='Equipo flujo API',
   @tarifa_hora=10,@tarifa_dia=40,@monto_deposito=0,@categoria_id=@categoria_id OUTPUT;

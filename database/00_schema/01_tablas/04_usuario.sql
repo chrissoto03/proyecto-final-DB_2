@@ -11,6 +11,8 @@ CREATE TABLE renta.Usuario (
     documento_identidad  VARCHAR(30)  NULL,
     rol_id               INT NOT NULL,
     negocio_id           INT NULL,
+    negocio_gestor_id    INT NULL CONSTRAINT FK_Usuario_Gestor REFERENCES renta.Negocio(negocio_id),
+    CONSTRAINT CK_Usuario_Gestor CHECK (negocio_gestor_id IS NULL OR negocio_id IS NULL),
     fecha_creacion       DATETIME NOT NULL DEFAULT GETDATE(),
     CONSTRAINT UQ_Usuario_email      UNIQUE (email),
     CONSTRAINT FK_Usuario_Rol        FOREIGN KEY (rol_id) REFERENCES renta.Rol(rol_id),
